@@ -44,7 +44,14 @@ export const VOICE_GUIDE_PLANS: GuidePlan[] = [
   {
     id: 'recurring-deposit',
     title: 'Set up a recurring deposit',
-    keywords: ['recurring', 'automatic', 'every week', 'every month', 'schedule', 'auto deposit'],
+    keywords: [
+      'recurring',
+      'automatic',
+      'every week',
+      'every month',
+      'schedule',
+      'auto deposit',
+    ],
     intro: "Let's automate your deposits.",
     outro: 'Your recurring deposit is set up.',
     steps: [
@@ -130,7 +137,10 @@ export const VOICE_GUIDE_PLANS: GuidePlan[] = [
 const fill = (value: string, vars: GuideVariables): string =>
   value.replace('{contact}', vars.contact ?? 'your contact');
 
-export const resolvePlan = (plan: GuidePlan, vars: GuideVariables): GuidePlan => ({
+export const resolvePlan = (
+  plan: GuidePlan,
+  vars: GuideVariables,
+): GuidePlan => ({
   ...plan,
   steps: plan.steps.map(
     (step): GuideStep => ({
