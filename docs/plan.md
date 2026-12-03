@@ -10,7 +10,7 @@
 - [x] `types.ts`, `plans/voice-guide-plans.ts`, `use-is-voice-guide-enabled.hook.ts`
 - [ ] `find-target.ts`: locate by testID / `${testID}-wrapper` / accessibilityLabel / Text, then `measureInWindow`. Start from `libs/all/a11y-overlay-mobile/mobile/src/fiber-walker.ts`.
 - [ ] `voice-guide-store.ts`: `{ plan, stepIndex, status }`; advance on `navigationRef.addListener('state')` and taps; re-resolve after `transitionEnd`.
-- [ ] `voice-guide-overlay.tsx`: ring, arrow, caption, Stop. `pointerEvents="box-none"`. Mint only. Pattern: `libs/all/predictions-shared/mobile/src/components/coachmark/`.
+- [ ] `voice-guide-overlay.tsx`: ring, arrow, caption, Stop. `pointerEvents="box-none"`. Mint only. Pattern: `libs/all/coachmark/mobile/src/`.
 - [ ] Entry: floating button opening a sheet with a text input.
 - [ ] `scripts/femr.sh mount` (next to `A11yOverlayController` in `apps/mobile/retail/src/app.tsx`).
 

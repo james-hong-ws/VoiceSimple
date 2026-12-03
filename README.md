@@ -26,6 +26,6 @@ scripts/femr.sh pull     # if you edited inside femr, bring changes back here
 scripts/femr.sh status   # femr branch + any drift between copies
 ```
 
-Set `FEMR=/path/to/front-end-monorepo` if it is not at `~/workspace/front-end-monorepo`.
+The script looks for femr at `~/workspace/front-end-monorepo`, `~/front-end-monorepo`, then `~/code/front-end-monorepo`. Set `FEMR=/path/to/front-end-monorepo` to override.
 
 Work in femr on a `hacksimple/*` branch and never merge it: merges to femr main deploy to production. Only new lib files and the one-line `app.tsx` mount should change there.
