@@ -17,6 +17,7 @@
 ## Phase 2: voice + remaining flows
 - [ ] Mic via `useDictation` (`libs/mobile/screens/spotlight/src/dictation/use-dictation.ts`; owned by ai-product-foundations, so copy or ask to export).
 - [ ] Intent: `matchPlan` keywords, then `SpotlightClassifyIntentQuery` (`contactName` fills the contact step).
+  - Spotlight already has client-side matchers in `libs/mobile/screens/spotlight/src/query-router/` (`matchSend`, `matchEftDeposit`, ...). Check those before writing our own.
 - [ ] Verify deposit, recurring and tax-docs selectors on device (From/To/Next have no testIds; tax docs has no Maestro flow).
 - [ ] Explain mode + advice guardrail (stock intent -> decline).
 

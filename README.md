@@ -4,7 +4,7 @@ Hacksimple accessibility project: talk to a voice agent and it guides you throug
 
 - Concept + clickable prototype: https://magic.w10e.com/abhishek.sharma/hacksimple-voice-guide
 - Build plan: [docs/plan.md](docs/plan.md)
-- Simulator setup: [docs/simulator-setup.md](docs/simulator-setup.md)
+- Running the app (web + Simulator): [docs/simulator-setup.md](docs/simulator-setup.md)
 
 ## Layout
 
