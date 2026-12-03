@@ -1,0 +1,19 @@
+appId: com.wealthsimple.trade.stagingdebug
+---
+- launchApp:
+    stopApp: true
+- extendedWaitUntil:
+    visible: "Log in"
+    timeout: 90000
+- tapOn: "Log in"
+- extendedWaitUntil:
+    visible: "Mock Scenarios"
+    timeout: 30000
+- tapOn: "Mock Scenarios"
+- tapOn: "Default \\(Happy Path\\)"
+- tapOn: "Start scenario"
+- extendedWaitUntil:
+    visible:
+      id: "home-24"
+    timeout: 90000
+- waitForAnimationToEnd

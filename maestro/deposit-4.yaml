@@ -1,0 +1,14 @@
+appId: com.wealthsimple.trade.stagingdebug
+---
+- tapOn: "Non-registered margin"
+- waitForAnimationToEnd
+- takeScreenshot: 08-next
+- tapOn: "Next"
+- waitForAnimationToEnd
+- takeScreenshot: 09-amount
+- inputText: "50"
+- waitForAnimationToEnd
+- takeScreenshot: 10-amount-next
+- tapOn: "Next"
+- waitForAnimationToEnd
+- takeScreenshot: 11-review

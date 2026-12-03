@@ -1,0 +1,16 @@
+appId: com.wealthsimple.trade.stagingdebug
+---
+- tapOn:
+    id: "screen-security-question::question-input"
+- inputText: "Name of our first dog?"
+- waitForAnimationToEnd
+- takeScreenshot: s9-answer
+- tapOn:
+    id: "screen-security-question::answer-input"
+- inputText: "Biscuit"
+- waitForAnimationToEnd
+- takeScreenshot: s10-next
+- tapOn:
+    id: "screen-security-question::cta"
+- waitForAnimationToEnd
+- takeScreenshot: s11-confirm

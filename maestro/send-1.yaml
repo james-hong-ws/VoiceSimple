@@ -1,0 +1,16 @@
+appId: com.wealthsimple.trade.stagingdebug
+---
+- runFlow: mock-login.yaml
+- tapOn:
+    id: "voice-guide-fab"
+- waitForAnimationToEnd
+- tapOn: "Send money to my mom"
+- waitForAnimationToEnd
+- tapOn:
+    id: "exchange-right-24"
+- waitForAnimationToEnd
+- takeScreenshot: s1-etransfer
+- tapOn:
+    id: "etransfer-button-cta"
+- waitForAnimationToEnd
+- takeScreenshot: s2-contacts

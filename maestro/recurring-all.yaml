@@ -1,0 +1,69 @@
+appId: com.wealthsimple.trade.stagingdebug
+---
+- runFlow: mock-login.yaml
+- tapOn:
+    id: "voice-guide-fab"
+- waitForAnimationToEnd
+- tapOn: "Set up a recurring deposit"
+- waitForAnimationToEnd
+- tapOn:
+    id: "exchange-right-24"
+- waitForAnimationToEnd
+- takeScreenshot: r1-move
+- scrollUntilVisible:
+    element:
+      id: "recurring-transfers-button-cta"
+    direction: DOWN
+- waitForAnimationToEnd
+- takeScreenshot: r1b-scrolled
+- tapOn:
+    id: "recurring-transfers-button-cta"
+- waitForAnimationToEnd
+- tapOn:
+    text: "Create recurring transfer"
+- waitForAnimationToEnd
+- takeScreenshot: r3-sheet
+- tapOn:
+    id: "sheet-add-money"
+- waitForAnimationToEnd
+- takeScreenshot: r4-from
+- tapOn: "From"
+- waitForAnimationToEnd
+- takeScreenshot: r5-pick-bank
+- tapOn:
+    point: "30%,56%"
+- waitForAnimationToEnd
+- tapOn: "To"
+- waitForAnimationToEnd
+- takeScreenshot: r6-pick-to
+- tapOn:
+    point: "40%,89%"
+- waitForAnimationToEnd
+- takeScreenshot: r7-next
+- tapOn: "Next"
+- waitForAnimationToEnd
+- takeScreenshot: r8-amount
+- tapOn:
+    id: "amount-input"
+- inputText: "100"
+- waitForAnimationToEnd
+- takeScreenshot: r9-schedule
+- tapOn:
+    id: "schedule-button"
+- waitForAnimationToEnd
+- takeScreenshot: r10-sheet
+- tapOn:
+    point: "50%,91%"
+- waitForAnimationToEnd
+- takeScreenshot: r11-picker
+- tapOn:
+    point: "40%,82%"
+- waitForAnimationToEnd
+- takeScreenshot: r12-close
+- tapOn:
+    point: "90%,77%"
+- waitForAnimationToEnd
+- takeScreenshot: r13-next
+- tapOn: "Next"
+- waitForAnimationToEnd
+- takeScreenshot: r14-review

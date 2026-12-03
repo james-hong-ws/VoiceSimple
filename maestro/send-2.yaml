@@ -1,0 +1,10 @@
+appId: com.wealthsimple.trade.stagingdebug
+---
+- tapOn: "New"
+- waitForAnimationToEnd
+- takeScreenshot: s3-identifier
+- tapOn:
+    id: "screen-create-contact::identifier-input"
+- inputText: "mom@example.com"
+- waitForAnimationToEnd
+- takeScreenshot: s4-identifier-typed

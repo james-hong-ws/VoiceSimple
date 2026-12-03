@@ -1,0 +1,9 @@
+appId: com.wealthsimple.trade.stagingdebug
+---
+- tapOn:
+    point: "90%,77%"
+- waitForAnimationToEnd
+- takeScreenshot: r13-next
+- tapOn: "Next"
+- waitForAnimationToEnd
+- takeScreenshot: r14-review

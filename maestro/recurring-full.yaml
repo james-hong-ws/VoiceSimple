@@ -1,0 +1,32 @@
+appId: com.wealthsimple.trade.stagingdebug
+---
+- runFlow: mock-login.yaml
+- tapOn:
+    id: "voice-guide-fab"
+- waitForAnimationToEnd
+- tapOn: "Set up a recurring deposit"
+- waitForAnimationToEnd
+- tapOn:
+    id: "exchange-right-24"
+- waitForAnimationToEnd
+- takeScreenshot: r1-move
+- scrollUntilVisible:
+    element:
+      id: "recurring-transfers-button-cta"
+    direction: DOWN
+- waitForAnimationToEnd
+- takeScreenshot: r1b-scrolled
+- tapOn:
+    id: "recurring-transfers-button-cta"
+- waitForAnimationToEnd
+- tapOn:
+    text: "Create recurring transfer"
+- waitForAnimationToEnd
+- takeScreenshot: r3-sheet
+- tapOn:
+    id: "sheet-add-money"
+- waitForAnimationToEnd
+- takeScreenshot: r4-from
+- tapOn: "From"
+- waitForAnimationToEnd
+- takeScreenshot: r5-pick-bank
