@@ -1,0 +1,12 @@
+appId: com.wealthsimple.trade.stagingdebug
+---
+- tapOn:
+    point: "30%,56%"
+- waitForAnimationToEnd
+- takeScreenshot: 05-to
+- tapOn: "To"
+- waitForAnimationToEnd
+- takeScreenshot: 06-pick-account
+- tapOn: "Non-registered margin"
+- waitForAnimationToEnd
+- takeScreenshot: 07-next

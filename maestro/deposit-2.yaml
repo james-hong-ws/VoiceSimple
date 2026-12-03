@@ -1,0 +1,9 @@
+appId: com.wealthsimple.trade.stagingdebug
+---
+- tapOn:
+    id: "add-money-button-cta"
+- waitForAnimationToEnd
+- takeScreenshot: 05-step-from
+- tapOn: "From"
+- waitForAnimationToEnd
+- takeScreenshot: 06-step-pick-bank

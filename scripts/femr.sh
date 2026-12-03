@@ -54,16 +54,16 @@ cmd_watch() {
 
 cmd_mount() {
   require_lib
-  node - "$APP" <<'NODE'
+  (cd "$FEMR" && node - "$APP") <<'NODE'
 const fs = require('fs');
 const file = process.argv[2];
 let s = fs.readFileSync(file, 'utf8');
 if (s.includes('VoiceGuideOverlay')) { console.log('already mounted'); process.exit(0); }
 const importAnchor = "import { A11yOverlay } from '@wealthsimple/a11y-overlay-mobile';";
-const mountAnchor = '<A11yOverlayController isNightlyBuild={isNightlyBuild} />';
+const mountAnchor = '<EjectTophatButton />';
 if (!s.includes(importAnchor) || !s.includes(mountAnchor)) { console.error('anchors not found in app.tsx; mount manually'); process.exit(1); }
 s = s.replace(importAnchor, importAnchor + "\nimport { VoiceGuideOverlay } from '@wealthsimple/voice-guide-mobile';");
-s = s.replace(mountAnchor, mountAnchor + '\n          <VoiceGuideOverlay />');
+s = s.replace(mountAnchor, '<VoiceGuideOverlay navigationRef={navigationRef} />\n        ' + mountAnchor);
 fs.writeFileSync(file, s);
 console.log('mounted in apps/mobile/retail/src/app.tsx');
 NODE

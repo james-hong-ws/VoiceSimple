@@ -1,0 +1,6 @@
+appId: com.wealthsimple.trade.stagingdebug
+---
+- tapOn:
+    point: ${POINT}
+- waitForAnimationToEnd
+- takeScreenshot: after-tap

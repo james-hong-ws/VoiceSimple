@@ -1,0 +1,11 @@
+appId: com.wealthsimple.trade.stagingdebug
+---
+- tapOn:
+    id: "amount-input"
+- inputText: "20"
+- waitForAnimationToEnd
+- takeScreenshot: s7-amount-next
+- tapOn:
+    id: "screen-amount-next-button"
+- waitForAnimationToEnd
+- takeScreenshot: s8-after-amount

@@ -1,0 +1,54 @@
+appId: com.wealthsimple.trade.stagingdebug
+---
+- runFlow: mock-login.yaml
+- tapOn:
+    id: "voice-guide-fab"
+- waitForAnimationToEnd
+- tapOn: "Send money to my mom"
+- waitForAnimationToEnd
+- tapOn:
+    id: "exchange-right-24"
+- waitForAnimationToEnd
+- tapOn:
+    id: "etransfer-button-cta"
+- waitForAnimationToEnd
+- tapOn: "New"
+- waitForAnimationToEnd
+- takeScreenshot: s3-identifier
+- tapOn:
+    id: "screen-create-contact::identifier-input"
+- inputText: "mom@example.com"
+- waitForAnimationToEnd
+- takeScreenshot: s4-name
+- tapOn:
+    id: "screen-create-contact::name-input"
+- inputText: "Mom Test"
+- waitForAnimationToEnd
+- takeScreenshot: s5-next
+- tapOn:
+    id: "screen-create-contact::cta"
+- waitForAnimationToEnd
+- takeScreenshot: s6-amount
+- tapOn:
+    id: "amount-input"
+- inputText: "20"
+- waitForAnimationToEnd
+- takeScreenshot: s7-amount-next
+- tapOn:
+    id: "screen-amount-next-button"
+- waitForAnimationToEnd
+- takeScreenshot: s8-question
+- tapOn:
+    id: "screen-security-question::question-input"
+- inputText: "Name of our first dog?"
+- waitForAnimationToEnd
+- takeScreenshot: s9-answer
+- tapOn:
+    id: "screen-security-question::answer-input"
+- inputText: "Biscuit"
+- waitForAnimationToEnd
+- takeScreenshot: s10-next
+- tapOn:
+    id: "screen-security-question::cta"
+- waitForAnimationToEnd
+- takeScreenshot: s11-confirm

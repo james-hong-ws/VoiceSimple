@@ -1,0 +1,22 @@
+appId: com.wealthsimple.trade.stagingdebug
+---
+- runFlow: mock-login.yaml
+- takeScreenshot: 01-home
+- tapOn:
+    id: "voice-guide-fab"
+- waitForAnimationToEnd
+- takeScreenshot: 02-panel
+- tapOn: "Add money from my bank"
+- waitForAnimationToEnd
+- takeScreenshot: 03-step-move
+- tapOn:
+    id: "exchange-right-24"
+- waitForAnimationToEnd
+- takeScreenshot: 04-step-add-money
+- tapOn:
+    id: "add-money-button"
+- waitForAnimationToEnd
+- takeScreenshot: 05-step-from
+- tapOn: "From"
+- waitForAnimationToEnd
+- takeScreenshot: 06-step-pick-bank

@@ -1,0 +1,4 @@
+appId: com.wealthsimple.trade.stagingdebug
+---
+- waitForAnimationToEnd
+- takeScreenshot: r15-review
