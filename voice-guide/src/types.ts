@@ -20,7 +20,10 @@ export type NativeTabTarget = { nativeTab: number; tabCount: number };
 
 export type GuideTarget = FiberQuery | NativeTabTarget;
 
-export type GuideTargetSpec = GuideTarget & { say?: string; requireEnabled?: boolean };
+export type GuideTargetSpec = GuideTarget & {
+  say?: string;
+  requireEnabled?: boolean;
+};
 
 export type GuideStep = {
   screen: string;

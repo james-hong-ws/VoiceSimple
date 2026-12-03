@@ -6,9 +6,18 @@ import type {
   PropMatcher,
 } from './types';
 
-export type TargetRect = { x: number; y: number; width: number; height: number };
+export type TargetRect = {
+  x: number;
+  y: number;
+  width: number;
+  height: number;
+};
 
-export type FoundTarget = { rect: TargetRect; hostInstance: unknown; target: GuideTargetSpec };
+export type FoundTarget = {
+  rect: TargetRect;
+  hostInstance: unknown;
+  target: GuideTargetSpec;
+};
 
 export type Fiber = {
   tag?: number;
@@ -30,10 +39,17 @@ const NATIVE_TAB_ITEM_HEIGHT = 50;
 const NATIVE_TAB_CENTER_FROM_BOTTOM = 52;
 const NATIVE_TAB_MIN_IOS = 26;
 const SHEET_HOSTS = new Set(['NativeSheetView', 'RNSModalScreen']);
-const NON_MODAL_PRESENTATIONS = new Set(['push', 'containedModal', 'containedTransparentModal']);
+const NON_MODAL_PRESENTATIONS = new Set([
+  'push',
+  'containedModal',
+  'containedTransparentModal',
+]);
 
 const isFiber = (value: unknown): value is Fiber =>
-  typeof value === 'object' && value !== null && 'child' in value && 'return' in value;
+  typeof value === 'object' &&
+  value !== null &&
+  'child' in value &&
+  'return' in value;
 
 const isRecord = (value: unknown): value is Record<string, unknown> =>
   typeof value === 'object' && value !== null;
@@ -48,17 +64,21 @@ export const getRootFiber = (instance: unknown): Fiber | null => {
 };
 
 const textOf = (children: unknown): string => {
-  if (typeof children === 'string' || typeof children === 'number') return String(children);
+  if (typeof children === 'string' || typeof children === 'number')
+    return String(children);
   if (Array.isArray(children)) return children.map(textOf).join('');
   return '';
 };
 
 const normalize = (value: string) => value.trim().toLowerCase();
 
-const escapeRegExp = (value: string) => value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+const escapeRegExp = (value: string) =>
+  value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 
 const hasWord = (haystack: string, needle: string) =>
-  new RegExp(`(^|\\W)${escapeRegExp(normalize(needle))}($|\\W)`).test(normalize(haystack));
+  new RegExp(`(^|\\W)${escapeRegExp(normalize(needle))}($|\\W)`).test(
+    normalize(haystack),
+  );
 
 const typeName = (type: unknown): string | undefined => {
   if (typeof type === 'function') {
@@ -76,7 +96,11 @@ const propMatches = (value: unknown, matcher: PropMatcher): boolean => {
   if (isRecord(matcher)) {
     if ('truthy' in matcher) return Boolean(value);
     if ('falsy' in matcher) return !value;
-    if ('matches' in matcher) return typeof value === 'string' && new RegExp(matcher.matches, 'i').test(value);
+    if ('matches' in matcher)
+      return (
+        typeof value === 'string' &&
+        new RegExp(matcher.matches, 'i').test(value)
+      );
   }
   return value === matcher;
 };
@@ -96,9 +120,11 @@ const matchesQuery = (fiber: Fiber, query: FiberQuery): boolean => {
     if (typeof label !== 'string' || !hasWord(label, query.label)) return false;
   }
   if (query.text !== undefined) {
-    if (normalize(textOf(props['children'])) !== normalize(query.text)) return false;
+    if (normalize(textOf(props['children'])) !== normalize(query.text))
+      return false;
   }
-  if (query.component !== undefined && typeName(fiber.type) !== query.component) return false;
+  if (query.component !== undefined && typeName(fiber.type) !== query.component)
+    return false;
   if (query.props) {
     for (const [key, matcher] of Object.entries(query.props)) {
       if (!propMatches(props[key], matcher)) return false;
@@ -113,7 +139,10 @@ const matchesQuery = (fiber: Fiber, query: FiberQuery): boolean => {
   );
 };
 
-const walkSubtree = (root: Fiber, visit: (fiber: Fiber) => boolean | void): void => {
+const walkSubtree = (
+  root: Fiber,
+  visit: (fiber: Fiber) => boolean | void,
+): void => {
   const stack: Fiber[] = root.child ? [root.child] : [];
   while (stack.length > 0) {
     const fiber = stack.pop();
@@ -141,16 +170,26 @@ export const queryFibers = (root: Fiber, query: FiberQuery): Fiber[] => {
   return found;
 };
 
-export const anyExists = (root: Fiber, queries: FiberQuery[] | undefined): boolean =>
+export const anyExists = (
+  root: Fiber,
+  queries: FiberQuery[] | undefined,
+): boolean =>
   (queries ?? []).some((query) => queryFibers(root, query).length > 0);
 
-export const findRouteSubtree = (root: Fiber, routeKey: string | undefined): Fiber | null => {
+export const findRouteSubtree = (
+  root: Fiber,
+  routeKey: string | undefined,
+): Fiber | null => {
   if (!routeKey) return null;
   let found: Fiber | null = null;
   walkSubtree(root, (fiber) => {
     if (found) return false;
     const value = fiber.memoizedProps?.['value'];
-    if (isRecord(value) && value['key'] === routeKey && typeof value['name'] === 'string') {
+    if (
+      isRecord(value) &&
+      value['key'] === routeKey &&
+      typeof value['name'] === 'string'
+    ) {
       found = fiber;
       return false;
     }
@@ -163,7 +202,10 @@ const toPressable = (fiber: Fiber): Fiber => {
   let current: Fiber | null = fiber;
   for (let hop = 0; current && hop < MAX_PRESSABLE_HOPS; hop++) {
     const props = current.memoizedProps ?? {};
-    if (typeof props['onPress'] === 'function' || props['accessibilityRole'] === 'button') {
+    if (
+      typeof props['onPress'] === 'function' ||
+      props['accessibilityRole'] === 'button'
+    ) {
       return current;
     }
     current = current.return;
@@ -189,7 +231,8 @@ const isDisabled = (fiber: Fiber): boolean => {
 };
 
 const topLevelHostNodes = (fiber: Fiber): unknown[] => {
-  if (fiber.tag === HOST_COMPONENT_TAG && fiber.stateNode != null) return [fiber.stateNode];
+  if (fiber.tag === HOST_COMPONENT_TAG && fiber.stateNode != null)
+    return [fiber.stateNode];
   const nodes: unknown[] = [];
   const stack: Fiber[] = fiber.child ? [fiber.child] : [];
   while (stack.length > 0 && nodes.length < MAX_HOST_NODES) {
@@ -212,9 +255,13 @@ const publicInstanceOf = (stateNode: unknown): unknown => {
   return stateNode;
 };
 
-type MeasureInWindow = (cb: (x: number, y: number, w: number, h: number) => void) => void;
+type MeasureInWindow = (
+  cb: (x: number, y: number, w: number, h: number) => void,
+) => void;
 
-const hasMeasureInWindow = (value: unknown): value is { measureInWindow: MeasureInWindow } =>
+const hasMeasureInWindow = (
+  value: unknown,
+): value is { measureInWindow: MeasureInWindow } =>
   isRecord(value) && typeof value['measureInWindow'] === 'function';
 
 const measure = (stateNode: unknown): Promise<TargetRect | null> =>
@@ -222,10 +269,14 @@ const measure = (stateNode: unknown): Promise<TargetRect | null> =>
     try {
       const instance = publicInstanceOf(stateNode);
       if (hasMeasureInWindow(instance)) {
-        instance.measureInWindow((x, y, width, height) => resolve({ x, y, width, height }));
+        instance.measureInWindow((x, y, width, height) =>
+          resolve({ x, y, width, height }),
+        );
         return;
       }
-      const tag = findNodeHandle(instance as Parameters<typeof findNodeHandle>[0]);
+      const tag = findNodeHandle(
+        instance as Parameters<typeof findNodeHandle>[0],
+      );
       if (tag == null) {
         resolve(null);
         return;
@@ -251,7 +302,10 @@ const isOnScreen = (rect: TargetRect): boolean => {
 };
 
 const nativeTabRect = (target: NativeTabTarget): TargetRect | null => {
-  if (Platform.OS !== 'ios' || Number.parseInt(String(Platform.Version), 10) < NATIVE_TAB_MIN_IOS) {
+  if (
+    Platform.OS !== 'ios' ||
+    Number.parseInt(String(Platform.Version), 10) < NATIVE_TAB_MIN_IOS
+  ) {
     return null;
   }
   const { width, height } = Dimensions.get('window');
@@ -265,11 +319,15 @@ const nativeTabRect = (target: NativeTabTarget): TargetRect | null => {
 };
 
 const isPresentedContainer = (fiber: Fiber): boolean => {
-  if (fiber.tag !== HOST_COMPONENT_TAG || typeof fiber.type !== 'string') return false;
+  if (fiber.tag !== HOST_COMPONENT_TAG || typeof fiber.type !== 'string')
+    return false;
   if (SHEET_HOSTS.has(fiber.type)) return true;
   if (fiber.type !== 'RNSScreen') return false;
   const presentation = fiber.memoizedProps?.['stackPresentation'];
-  return typeof presentation === 'string' && !NON_MODAL_PRESENTATIONS.has(presentation);
+  return (
+    typeof presentation === 'string' &&
+    !NON_MODAL_PRESENTATIONS.has(presentation)
+  );
 };
 
 const nearestPresentedContainer = (fiber: Fiber): Fiber | null => {
@@ -290,7 +348,8 @@ const presentationOffset = async (fiber: Fiber): Promise<Offset> => {
   if (!rect) return { dx: 0, dy: 0 };
   const { width, height } = Dimensions.get('window');
   const dx = (width - rect.width) / 2 - rect.x;
-  const dy = rect.height >= height - 1 ? -rect.y : height - rect.height - rect.y;
+  const dy =
+    rect.height >= height - 1 ? -rect.y : height - rect.height - rect.y;
   return { dx, dy };
 };
 
@@ -305,9 +364,16 @@ const firstVisible = async (
     for (const node of hosts) {
       const measured = await measure(node);
       if (!measured) continue;
-      const rect = { ...measured, x: measured.x + offset.dx, y: measured.y + offset.dy };
+      const rect = {
+        ...measured,
+        x: measured.x + offset.dx,
+        y: measured.y + offset.dy,
+      };
       if (!isOnScreen(rect)) continue;
-      if (!best || rect.width * rect.height > best.rect.width * best.rect.height) {
+      if (
+        !best ||
+        rect.width * rect.height > best.rect.width * best.rect.height
+      ) {
         best = { rect, hostInstance: publicInstanceOf(node), target };
       }
     }
@@ -316,7 +382,10 @@ const firstVisible = async (
   return null;
 };
 
-const candidates = (root: Fiber, target: GuideTargetSpec & FiberQuery): Fiber[] =>
+const candidates = (
+  root: Fiber,
+  target: GuideTargetSpec & FiberQuery,
+): Fiber[] =>
   queryFibers(root, target)
     .map((fiber) => (target.text !== undefined ? toPressable(fiber) : fiber))
     .filter((fiber) => !(target.requireEnabled && isDisabled(fiber)));

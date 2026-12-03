@@ -1,5 +1,13 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
-import { Animated, Dimensions, Easing, Keyboard, Platform, StyleSheet, View } from 'react-native';
+import {
+  Animated,
+  Dimensions,
+  Easing,
+  Keyboard,
+  Platform,
+  StyleSheet,
+  View,
+} from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { FullWindowOverlay } from 'react-native-screens';
 import {
@@ -14,7 +22,11 @@ import {
   useMintIsScreenReaderEnabled,
 } from '@wealthsimple/mint-mobile';
 import type { TargetRect } from './find-target';
-import { extractVariables, matchPlan, resolvePlan } from './plans/voice-guide-plans';
+import {
+  extractVariables,
+  matchPlan,
+  resolvePlan,
+} from './plans/voice-guide-plans';
 import type { GuideNavigationRef } from './types';
 import { useGuideSession } from './use-guide-session.hook';
 import { useIsVoiceGuideEnabled } from './use-is-voice-guide-enabled.hook';
@@ -27,7 +39,9 @@ const FAB_BOTTOM_OFFSET = 110;
 const useKeyboardHeight = (): number => {
   const [height, setHeight] = useState(0);
   useEffect(() => {
-    const show = Keyboard.addListener('keyboardWillShow', (event) => setHeight(event.endCoordinates.height));
+    const show = Keyboard.addListener('keyboardWillShow', (event) =>
+      setHeight(event.endCoordinates.height),
+    );
     const hide = Keyboard.addListener('keyboardWillHide', () => setHeight(0));
     return () => {
       show.remove();
@@ -45,7 +59,13 @@ const SUGGESTIONS = [
 const FALLBACK_MESSAGE =
   'I can help you send money, make a deposit, set up a recurring deposit, or find your tax documents.';
 
-const Highlight = ({ rect, reduceMotion }: { rect: TargetRect; reduceMotion: boolean }) => {
+const Highlight = ({
+  rect,
+  reduceMotion,
+}: {
+  rect: TargetRect;
+  reduceMotion: boolean;
+}) => {
   const pulse = useRef(new Animated.Value(0)).current;
   useEffect(() => {
     if (reduceMotion) return undefined;
@@ -61,14 +81,17 @@ const Highlight = ({ rect, reduceMotion }: { rect: TargetRect; reduceMotion: boo
     return () => loop.stop();
   }, [pulse, reduceMotion]);
 
-  const lowerHalf = rect.y + rect.height / 2 > Dimensions.get('window').height / 2;
+  const lowerHalf =
+    rect.y + rect.height / 2 > Dimensions.get('window').height / 2;
   const ring = {
     left: rect.x - RING_PADDING,
     top: rect.y - RING_PADDING,
     width: rect.width + RING_PADDING * 2,
     height: rect.height + RING_PADDING * 2,
   };
-  const arrowTop = lowerHalf ? ring.top - ARROW_SIZE - 4 : ring.top + ring.height + 4;
+  const arrowTop = lowerHalf
+    ? ring.top - ARROW_SIZE - 4
+    : ring.top + ring.height + 4;
 
   return (
     <>
@@ -80,15 +103,28 @@ const Highlight = ({ rect, reduceMotion }: { rect: TargetRect; reduceMotion: boo
             styles.ring,
             ring,
             {
-              opacity: pulse.interpolate({ inputRange: [0, 1], outputRange: [0.8, 0] }),
-              transform: [{ scale: pulse.interpolate({ inputRange: [0, 1], outputRange: [1, 1.15] }) }],
+              opacity: pulse.interpolate({
+                inputRange: [0, 1],
+                outputRange: [0.8, 0],
+              }),
+              transform: [
+                {
+                  scale: pulse.interpolate({
+                    inputRange: [0, 1],
+                    outputRange: [1, 1.15],
+                  }),
+                },
+              ],
             },
           ]}
         />
       )}
       <View
         pointerEvents="none"
-        style={[styles.arrow, { top: arrowTop, left: rect.x + rect.width / 2 - ARROW_SIZE / 2 }]}
+        style={[
+          styles.arrow,
+          { top: arrowTop, left: rect.x + rect.width / 2 - ARROW_SIZE / 2 },
+        ]}
       >
         <MintIcon name={lowerHalf ? 'ArrowDown' : 'ArrowUp'} size="large" />
       </View>
@@ -96,12 +132,20 @@ const Highlight = ({ rect, reduceMotion }: { rect: TargetRect; reduceMotion: boo
   );
 };
 
-const VoiceGuide = ({ navigationRef }: { navigationRef: GuideNavigationRef }) => {
+const VoiceGuide = ({
+  navigationRef,
+}: {
+  navigationRef: GuideNavigationRef;
+}) => {
   const rootRef = useRef<View>(null);
   const insets = useSafeAreaInsets();
   const reduceMotion = useMintIsReduceMotionEnabled();
   const screenReaderEnabled = useMintIsScreenReaderEnabled();
-  const session = useGuideSession({ navigationRef, rootRef, screenReaderEnabled });
+  const session = useGuideSession({
+    navigationRef,
+    rootRef,
+    screenReaderEnabled,
+  });
   const [panelOpen, setPanelOpen] = useState(false);
   const [query, setQuery] = useState('');
   const [message, setMessage] = useState<string | null>(null);
@@ -121,19 +165,28 @@ const VoiceGuide = ({ navigationRef }: { navigationRef: GuideNavigationRef }) =>
     [session],
   );
 
-  const voice = useVoiceInput({ onTranscript: setQuery, onFinal: handleRequest });
+  const voice = useVoiceInput({
+    onTranscript: setQuery,
+    onFinal: handleRequest,
+  });
 
   const keyboardHeight = useKeyboardHeight();
   const step = session.plan?.steps[session.stepIndex];
   const captionAtTop = session.rect
-    ? session.rect.y + session.rect.height / 2 > Dimensions.get('window').height / 2
+    ? session.rect.y + session.rect.height / 2 >
+      Dimensions.get('window').height / 2
     : true;
   const caption = session.offRoute
     ? 'Looks like you left the flow. Go back, or tap Stop.'
-    : (session.sayOverride ?? step?.say);
+    : session.sayOverride ?? step?.say;
 
   return (
-    <View ref={rootRef} testID="voice-guide-overlay" pointerEvents="box-none" style={StyleSheet.absoluteFill}>
+    <View
+      ref={rootRef}
+      testID="voice-guide-overlay"
+      pointerEvents="box-none"
+      style={StyleSheet.absoluteFill}
+    >
       {session.status === 'guiding' && session.rect && !screenReaderEnabled && (
         <Highlight rect={session.rect} reduceMotion={reduceMotion} />
       )}
@@ -143,24 +196,37 @@ const VoiceGuide = ({ navigationRef }: { navigationRef: GuideNavigationRef }) =>
           pointerEvents="box-none"
           style={[
             styles.caption,
-            captionAtTop ? { top: insets.top + 8 } : { bottom: keyboardHeight > 0 ? keyboardHeight + 8 : insets.bottom + FAB_BOTTOM_OFFSET },
+            captionAtTop
+              ? { top: insets.top + 8 }
+              : {
+                  bottom:
+                    keyboardHeight > 0
+                      ? keyboardHeight + 8
+                      : insets.bottom + FAB_BOTTOM_OFFSET,
+                },
           ]}
         >
           <MintCard variant="primary">
             <MintStack gap={8}>
               <MintText variant="label.small">
-                {`${session.plan.title} · Step ${session.stepIndex + 1} of ${session.plan.steps.length}`}
+                {`${session.plan.title} · Step ${session.stepIndex + 1} of ${
+                  session.plan.steps.length
+                }`}
               </MintText>
-              <MintText variant="body.medium">
-                {caption ?? ''}
-              </MintText>
+              <MintText variant="body.medium">{caption ?? ''}</MintText>
               {!session.rect && !session.offRoute && (
                 <MintText variant="label.small">
-                  {session.scrollHint ? `Scroll ${session.scrollHint} to find it.` : 'Looking for it on screen…'}
+                  {session.scrollHint
+                    ? `Scroll ${session.scrollHint} to find it.`
+                    : 'Looking for it on screen…'}
                 </MintText>
               )}
               <MintStack direction="row" gap={8}>
-                <MintButton size="small" variant="secondary" onPress={session.stop}>
+                <MintButton
+                  size="small"
+                  variant="secondary"
+                  onPress={session.stop}
+                >
                   Stop
                 </MintButton>
               </MintStack>
@@ -170,11 +236,18 @@ const VoiceGuide = ({ navigationRef }: { navigationRef: GuideNavigationRef }) =>
       )}
 
       {session.status === 'done' && session.plan && (
-        <View pointerEvents="box-none" style={[styles.caption, { top: insets.top + 8 }]}>
+        <View
+          pointerEvents="box-none"
+          style={[styles.caption, { top: insets.top + 8 }]}
+        >
           <MintCard variant="primary">
             <MintStack gap={8}>
               <MintText variant="body.medium">{session.plan.outro}</MintText>
-              <MintButton size="small" variant="secondary" onPress={session.stop}>
+              <MintButton
+                size="small"
+                variant="secondary"
+                onPress={session.stop}
+              >
                 Done
               </MintButton>
             </MintStack>
@@ -183,10 +256,15 @@ const VoiceGuide = ({ navigationRef }: { navigationRef: GuideNavigationRef }) =>
       )}
 
       {panelOpen && session.status !== 'guiding' && (
-        <View pointerEvents="box-none" style={[styles.panel, { bottom: insets.bottom + FAB_BOTTOM_OFFSET }]}>
+        <View
+          pointerEvents="box-none"
+          style={[styles.panel, { bottom: insets.bottom + FAB_BOTTOM_OFFSET }]}
+        >
           <MintCard variant="primary">
             <MintStack gap={12}>
-              <MintText variant="body.medium">What would you like to do?</MintText>
+              <MintText variant="body.medium">
+                What would you like to do?
+              </MintText>
               <MintInput.Text
                 label="Ask the guide"
                 value={query}
@@ -197,7 +275,11 @@ const VoiceGuide = ({ navigationRef }: { navigationRef: GuideNavigationRef }) =>
                 {voice.isAvailable && (
                   <MintIconButton
                     name="Voice"
-                    accessibilityLabel={voice.isListening ? 'Stop listening' : 'Speak your request'}
+                    accessibilityLabel={
+                      voice.isListening
+                        ? 'Stop listening'
+                        : 'Speak your request'
+                    }
                     variant={voice.isListening ? 'negative' : 'secondary'}
                     onPress={voice.isListening ? voice.stop : voice.start}
                   />
@@ -208,12 +290,19 @@ const VoiceGuide = ({ navigationRef }: { navigationRef: GuideNavigationRef }) =>
                 >
                   Guide me
                 </MintButton>
-                <MintButton variant="secondary" onPress={() => setPanelOpen(false)}>
+                <MintButton
+                  variant="secondary"
+                  onPress={() => setPanelOpen(false)}
+                >
                   Close
                 </MintButton>
               </MintStack>
-              {voice.isListening && <MintText variant="label.small">Listening…</MintText>}
-              {voice.error && <MintText variant="label.small">{voice.error}</MintText>}
+              {voice.isListening && (
+                <MintText variant="label.small">Listening…</MintText>
+              )}
+              {voice.error && (
+                <MintText variant="label.small">{voice.error}</MintText>
+              )}
               {message && <MintText variant="label.small">{message}</MintText>}
               <MintStack direction="row" gap={8} wrap="wrap">
                 {SUGGESTIONS.map((suggestion) => (
@@ -233,7 +322,10 @@ const VoiceGuide = ({ navigationRef }: { navigationRef: GuideNavigationRef }) =>
       )}
 
       {!panelOpen && session.status !== 'guiding' && (
-        <View pointerEvents="box-none" style={[styles.fab, { bottom: insets.bottom + FAB_BOTTOM_OFFSET }]}>
+        <View
+          pointerEvents="box-none"
+          style={[styles.fab, { bottom: insets.bottom + FAB_BOTTOM_OFFSET }]}
+        >
           <MintIconButton
             name="AiVoice"
             accessibilityLabel="Open voice guide"
@@ -251,7 +343,11 @@ const VoiceGuide = ({ navigationRef }: { navigationRef: GuideNavigationRef }) =>
   );
 };
 
-export const VoiceGuideOverlay = ({ navigationRef }: { navigationRef: GuideNavigationRef }) => {
+export const VoiceGuideOverlay = ({
+  navigationRef,
+}: {
+  navigationRef: GuideNavigationRef;
+}) => {
   const enabled = useIsVoiceGuideEnabled();
   const screenReaderEnabled = useMintIsScreenReaderEnabled();
   if (!enabled) return null;
