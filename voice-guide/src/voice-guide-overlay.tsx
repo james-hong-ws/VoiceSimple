@@ -57,6 +57,7 @@ const useKeyboardHeight = (): number => {
   }, []);
   return height;
 };
+
 const SUGGESTIONS = [
   'Send money to my mom',
   'Add money from my bank',
@@ -387,19 +388,19 @@ const VoiceGuide = ({
                 onChangeText={setQuery}
                 testId="voice-guide-input"
               />
+              {voice.isAvailable && (
+                <MintButton
+                  testId="voice-guide-mic"
+                  variant={voice.isListening ? 'secondary' : 'primary'}
+                  accessibilityLabel={
+                    voice.isListening ? 'Stop listening' : 'Speak your request'
+                  }
+                  onPress={voice.isListening ? voice.stop : voice.start}
+                >
+                  {voice.isListening ? 'Stop listening' : 'Tap to speak'}
+                </MintButton>
+              )}
               <MintStack direction="row" gap={8} align="center">
-                {voice.isAvailable && (
-                  <MintIconButton
-                    name="Voice"
-                    accessibilityLabel={
-                      voice.isListening
-                        ? 'Stop listening'
-                        : 'Speak your request'
-                    }
-                    variant={voice.isListening ? 'negative' : 'secondary'}
-                    onPress={voice.isListening ? voice.stop : voice.start}
-                  />
-                )}
                 <MintButton
                   size="small"
                   onPress={() => handleRequest(query)}

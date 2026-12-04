@@ -4,7 +4,10 @@ appId: com.wealthsimple.trade.stagingdebug
 - tapOn:
     id: "voice-guide-fab"
 - waitForAnimationToEnd
-- tapOn: "Set up a recurring deposit"
+- tapOn:
+    id: "voice-guide-input"
+- inputText: "Set up a recurring deposit"
+- tapOn: "Guide me"
 - waitForAnimationToEnd
 - tapOn:
     id: "exchange-right-24"
