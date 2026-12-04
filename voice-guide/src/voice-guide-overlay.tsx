@@ -161,6 +161,49 @@ const ScrollCue = ({ hint }: { hint: OffscreenHint }) => {
   );
 };
 
+const CAPTION_STEP = 24;
+
+const overlapsY = (
+  top: number,
+  bottom: number,
+  rect: TargetRect,
+  margin: number,
+) => rect.y - margin < bottom && rect.y + rect.height + margin > top;
+
+// Where the caption covers the least: never the ring (or its arrow), then as
+// few other buttons as possible, then as close to the top or bottom edge as
+// possible so it doesn't float over the middle of the content.
+const placeCaption = ({
+  minTop,
+  maxTop,
+  height,
+  ring,
+  obstacles,
+}: {
+  minTop: number;
+  maxTop: number;
+  height: number;
+  ring: TargetRect | null;
+  obstacles: TargetRect[];
+}): number => {
+  let best = { top: minTop, score: Number.POSITIVE_INFINITY };
+  const last = Math.max(minTop, maxTop);
+  for (let top = minTop; top <= last + 0.5; top += CAPTION_STEP) {
+    const at = Math.min(top, last);
+    const bottom = at + height;
+    const coversRing =
+      ring !== null &&
+      overlapsY(at, bottom, ring, RING_PADDING + ARROW_SIZE + 8);
+    const covered = obstacles.filter((rect) =>
+      overlapsY(at, bottom, rect, 0),
+    ).length;
+    const fromEdge = Math.min(at - minTop, last - at) / CAPTION_STEP;
+    const score = (coversRing ? 1000 : 0) + covered * 10 + fromEdge;
+    if (score < best.score) best = { top: at, score };
+  }
+  return best.top;
+};
+
 const VoiceGuide = ({
   navigationRef,
 }: {
@@ -206,6 +249,8 @@ const VoiceGuide = ({
   });
 
   const keyboardHeight = useKeyboardHeight();
+  const windowSize = useMintWindowSize();
+  const [captionHeight, setCaptionHeight] = useState(140);
   const aiActive = ai.status !== 'idle';
   const guiding = aiActive
     ? ai.status === 'guiding' || ai.status === 'thinking'
@@ -217,9 +262,15 @@ const VoiceGuide = ({
   const stopGuide = aiActive ? ai.stop : session.stop;
 
   const step = session.plan?.steps[session.stepIndex];
-  const captionAtTop = activeRect
-    ? activeRect.y + activeRect.height / 2 > Dimensions.get('window').height / 2
-    : true;
+  const captionBottom =
+    keyboardHeight > 0 ? keyboardHeight + 8 : insets.bottom + FAB_BOTTOM_OFFSET;
+  const captionTop = placeCaption({
+    minTop: insets.top + 8,
+    maxTop: windowSize.height - captionBottom - captionHeight,
+    height: captionHeight,
+    ring: activeRect,
+    obstacles: aiActive ? ai.obstacles : [],
+  });
   const planCaption = session.offRoute
     ? 'Looks like you left the flow. Go back, or tap Stop.'
     : session.sayOverride ?? step?.say;
@@ -263,17 +314,10 @@ const VoiceGuide = ({
       {guiding && (
         <View
           pointerEvents="box-none"
-          style={[
-            styles.caption,
-            captionAtTop
-              ? { top: insets.top + 8 }
-              : {
-                  bottom:
-                    keyboardHeight > 0
-                      ? keyboardHeight + 8
-                      : insets.bottom + FAB_BOTTOM_OFFSET,
-                },
-          ]}
+          style={[styles.caption, { top: captionTop }]}
+          onLayout={(event) =>
+            setCaptionHeight(event.nativeEvent.layout.height)
+          }
         >
           <MintCard variant="primary">
             <MintStack gap={8}>

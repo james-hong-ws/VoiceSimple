@@ -1,0 +1,37 @@
+# AI mode end to end: start on Home, follow the guide to the transfer account sheet.
+# Run from ~/front-end-monorepo (it has Maestro + Java pinned):
+#   MISE_ENV=maestro mise x -- maestro test --test-output-dir /tmp/vg ~/VoiceSimple/maestro/ai-guide-transfer.yaml
+# Needs: iPhone 18 Pro simulator, app logged in on Home, guide server running.
+# Taps are by position because the native tab bar and sheets hide labels from Maestro.
+appId: com.wealthsimple.trade.stagingdebug
+---
+- tapOn:
+    id: "voice-guide-fab"
+- tapOn:
+    text: "Move money from savings to chequing"
+- extendedWaitUntil:
+    visible:
+      text: ".*Step 1.*"
+    timeout: 20000
+- takeScreenshot: 1-home-move-tab
+- tapOn:
+    point: "58%,94%" # Move tab
+- extendedWaitUntil:
+    visible: "zz-wait"
+    timeout: 3000
+    optional: true
+- takeScreenshot: 2-move-transfer-money
+- tapOn:
+    point: "70%,33%" # Transfer money
+- extendedWaitUntil:
+    visible: "zz-wait"
+    timeout: 4000
+    optional: true
+- takeScreenshot: 3-transfer-from
+- tapOn:
+    point: "50%,28%" # From
+- extendedWaitUntil:
+    visible: "zz-wait"
+    timeout: 8000
+    optional: true
+- takeScreenshot: 4-account-sheet

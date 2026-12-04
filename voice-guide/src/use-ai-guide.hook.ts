@@ -22,6 +22,7 @@ import {
   type TargetRect,
 } from './find-target';
 import {
+  debugLog,
   requestNextStep,
   requestPlan,
   type GuideDecision,
@@ -44,13 +45,14 @@ import type { GuideNavigationRef, NativeTabTarget } from './types';
 
 const POLL_MS = 300;
 const TYPING_SETTLE_TICKS = 5;
-const IDLE_RECHECK_TICKS = 10;
+const IDLE_RECHECK_TICKS = 5;
 const PLAN_LOOKAHEAD = 3;
 const FOCUS_DELAY_MS = 700;
 const MAX_STEPS = 20;
 const MAX_HISTORY = 20;
 const NATIVE_MOVE_TAB: NativeTabTarget = { nativeTab: 2, tabCount: 4 };
-const MOVE_LABEL = /\bmove\b/i;
+// Only a real Move tab counts; a "Move money" card on Home doesn't replace it.
+const MOVE_TAB_LABEL = /^move( tab)?$/i;
 const TEXT_FIELD_ROLE = 'text field';
 
 export type AiGuideStatus = 'idle' | 'thinking' | 'guiding' | 'done';
@@ -64,6 +66,8 @@ type Screen = {
 
 type Target = {
   element: ScreenElement;
+  /** The screen it was pointed on. Leaving that screen finishes the step. */
+  routeKey: string | null;
   wasSelected: boolean;
   lastValue: string | null;
   steadyTicks: number;
@@ -84,15 +88,35 @@ const words = (value: string) =>
     .replace(/[^a-z0-9#]+/g, ' ')
     .trim();
 
-/** How well a planned label fits an element: 3 exact, 2 prefix, 1 all words, 0 no. */
+// Words that don't identify a button on their own ("to" is in "What do you want to do?").
+const FILLER = new Set([
+  'a',
+  'an',
+  'and',
+  'between',
+  'for',
+  'in',
+  'my',
+  'of',
+  'on',
+  'own',
+  'the',
+  'to',
+  'with',
+  'your',
+]);
+
+/** How well a planned label fits an element: 3 exact, 2 prefix, 1 all key words, 0 no. */
 const labelScore = (planned: string, element: ScreenElement): number => {
   const a = words(planned);
   const b = words(element.label);
   if (!a || !b) return 0;
   if (a === b) return 3;
   if (b.startsWith(`${a} `) || a.startsWith(`${b} `)) return 2;
+  const key = a.split(' ').filter((word) => !FILLER.has(word));
+  if (key.length < 2) return 0;
   const have = new Set(b.split(' '));
-  return a.split(' ').every((word) => have.has(word)) ? 1 : 0;
+  return key.every((word) => have.has(word)) ? 1 : 0;
 };
 
 const bestMatch = (
@@ -156,6 +180,8 @@ export const useAiGuide = (opts: {
   const [say, setSay] = useState<string | null>(null);
   const [rect, setRect] = useState<TargetRect | null>(null);
   const [hint, setHint] = useState<OffscreenHint | null>(null);
+  // Where the screen's buttons are, so the caption can sit clear of them.
+  const [obstacles, setObstacles] = useState<TargetRect[]>([]);
   const [stepNumber, setStepNumber] = useState(0);
   const [isThinking, setIsThinking] = useState(false);
 
@@ -205,8 +231,14 @@ export const useAiGuide = (opts: {
   const readElements = useCallback(
     async (screen: Screen): Promise<ScreenElement[]> => {
       const elements = await collectScreenElements(screen.root, screen.scoped);
+
       const extra: ScreenElement[] = [];
-      if (!elements.some((element) => MOVE_LABEL.test(element.label))) {
+      // Modal screens and sheets cover the tab bar, so there's no Move tab to point at.
+      const coversTabBar = elements.some((element) => element.presented);
+      if (
+        !coversTabBar &&
+        !elements.some((element) => MOVE_TAB_LABEL.test(element.label.trim()))
+      ) {
         const tab = syntheticMoveTab(elements.length, NATIVE_MOVE_TAB);
         if (tab) extra.push(tab);
       }
@@ -217,6 +249,9 @@ export const useAiGuide = (opts: {
         );
         if (back) extra.push(back);
       }
+      setObstacles(
+        elements.flatMap((element) => (element.rect ? [element.rect] : [])),
+      );
       return [...elements, ...extra];
     },
     [navigationRef],
@@ -282,6 +317,7 @@ export const useAiGuide = (opts: {
       setStepNumber(stepsRef.current);
       targetRef.current = {
         element,
+        routeKey: navigationRef.getCurrentRoute()?.key ?? null,
         wasSelected: element.selected,
         lastValue: element.value,
         steadyTicks: 0,
@@ -296,7 +332,14 @@ export const useAiGuide = (opts: {
       );
       focusForScreenReader(element);
     },
-    [announce, focusForScreenReader, record, showTarget, updateStatus],
+    [
+      announce,
+      focusForScreenReader,
+      navigationRef,
+      record,
+      showTarget,
+      updateStatus,
+    ],
   );
 
   /** Keep the plan position in step with whatever we're pointing at. */
@@ -336,7 +379,13 @@ export const useAiGuide = (opts: {
           return;
         }
       }
-      if (decision.action === 'scroll' || decision.action === 'back') {
+      // "unsure" isn't the end: the screen may still be loading or a sheet
+      // still opening. Say so, keep watching, and look again when it changes.
+      if (
+        decision.action === 'scroll' ||
+        decision.action === 'back' ||
+        decision.action === 'unsure'
+      ) {
         record(screenName, decision.action);
         clearTarget();
         setSay(decision.say);
@@ -350,7 +399,11 @@ export const useAiGuide = (opts: {
   );
 
   const askBrain = useCallback(
-    async (screen: Screen, elements: ScreenElement[]) => {
+    async (
+      screen: Screen,
+      elements: ScreenElement[],
+      rescue?: () => Promise<boolean>,
+    ) => {
       if (stepsRef.current >= MAX_STEPS) {
         finish("Let's stop here. Ask me again if you need more help.");
         return;
@@ -367,6 +420,8 @@ export const useAiGuide = (opts: {
             .slice(planIndexRef.current + 1)
             .map((step) => step.label),
         });
+        if (session !== sessionRef.current) return;
+        if (decision.action === 'unsure' && rescue && (await rescue())) return;
         if (session !== sessionRef.current) return;
         apply(decision, elements, screen.routeName);
       } catch (error) {
@@ -390,6 +445,11 @@ export const useAiGuide = (opts: {
       const plan = planRef.current;
       const next = findPlanned(plan, planIndexRef.current + 1, elements);
       const step = next ? plan[next.index] : undefined;
+      debugLog('advance', {
+        planIndex: planIndexRef.current,
+        plan: plan.map((planned) => planned.label),
+        local: next?.element.label ?? null,
+      });
       if (next && step) {
         planIndexRef.current = next.index;
         point(next.element, step.say, screen.routeName);
@@ -417,7 +477,21 @@ export const useAiGuide = (opts: {
           .map((element) => element.label)
           .join('|');
         const target = targetRef.current;
-        if (target && !targetDone) {
+        debugLog('settle', {
+          route: screen.routeName,
+          target: target?.element.label ?? null,
+          targetDone,
+          elements: elements.map(
+            (element) =>
+              `${element.label}${
+                element.rect ? '' : ` (${element.offscreen})`
+              }`,
+          ),
+        });
+        // Tabs and the back arrow are drawn at a fixed spot and never "go away",
+        // so moving to another screen is what tells us the step is done.
+        const moved = Boolean(target && target.routeKey !== screen.routeKey);
+        if (target && !targetDone && !moved) {
           const still = elements.find((element) =>
             sameElement(element, target.element),
           );
@@ -459,6 +533,14 @@ export const useAiGuide = (opts: {
     // The screen changed: act once it has settled (same fingerprint twice).
     const signature = signatureOf(screen);
     if (signature !== signatureRef.current) {
+      if (pendingSignatureRef.current !== signature) {
+        debugLog('screen changed', {
+          v: 4,
+          route: screen.routeName,
+          scoped: Boolean(screen.scoped),
+          signature: signature.slice(0, 300),
+        });
+      }
       if (pendingSignatureRef.current === signature) {
         signatureRef.current = signature;
         pendingSignatureRef.current = null;
@@ -478,6 +560,9 @@ export const useAiGuide = (opts: {
       }
       return;
     }
+
+    // Moved to another screen: wait for it to settle (handled above).
+    if (target.routeKey !== screen.routeKey) return;
 
     // Follow the real element: find it again and re-measure.
     const found = await findElement(screen.root, screen.scoped, target.element);
@@ -546,26 +631,39 @@ export const useAiGuide = (opts: {
           const elements = await readElements(screen);
           if (session !== sessionRef.current) return;
           // The plan takes longer; don't make the first step wait for it.
-          void requestPlan({
+          const planReady = requestPlan({
             goal,
             screen: screen.routeName,
             elements: elements.map(toWire),
           })
             .then((plan) => {
-              if (session !== sessionRef.current) return;
+              if (session !== sessionRef.current) return false;
               if (plan.action === 'refuse') {
                 finish(plan.say);
-                return;
+                return false;
               }
               planRef.current = plan.steps;
               const current = targetRef.current;
               if (current) syncPlanIndex(current.element);
+              return true;
             })
             .catch((error: unknown) => {
               // No plan just means we ask step by step.
               logger.warn('[voice-guide] AI plan failed', { error });
+              return false;
             });
-          await askBrain(screen, elements);
+          // If the first step comes back unsure, the plan may still know the way.
+          const rescue = async () => {
+            if (!(await planReady) || session !== sessionRef.current)
+              return false;
+            const next = findPlanned(planRef.current, 0, elements);
+            const step = next ? planRef.current[next.index] : undefined;
+            if (!next || !step) return false;
+            planIndexRef.current = next.index;
+            point(next.element, step.say, screen.routeName);
+            return true;
+          };
+          await askBrain(screen, elements, rescue);
         } finally {
           if (session === sessionRef.current) busyRef.current = false;
         }
@@ -575,6 +673,7 @@ export const useAiGuide = (opts: {
       askBrain,
       clearTarget,
       finish,
+      point,
       readElements,
       readScreen,
       syncPlanIndex,
@@ -591,5 +690,15 @@ export const useAiGuide = (opts: {
     updateStatus('idle');
   }, [clearTarget, updateStatus]);
 
-  return { status, say, rect, hint, stepNumber, isThinking, start, stop };
+  return {
+    status,
+    say,
+    rect,
+    hint,
+    obstacles,
+    stepNumber,
+    isThinking,
+    start,
+    stop,
+  };
 };

@@ -156,3 +156,13 @@ export const requestNextStep = (
 /** The whole route, planned once up front so later steps need no round trip. */
 export const requestPlan = (request: GuidePlanRequest): Promise<GuidePlan> =>
   post('/plan', request, toPlan);
+
+/** Dev builds only: send what the guide is doing to the server log, for debugging. */
+export const debugLog = (event: string, data: Record<string, unknown>) => {
+  if (!__DEV__) return;
+  fetch(`${serverUrl}/log`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ event, ...data }),
+  }).catch(() => undefined);
+};

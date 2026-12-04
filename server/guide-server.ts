@@ -32,6 +32,17 @@ const PORT = Number(process.env.PORT ?? 8787);
 const MODEL = process.env.GUIDE_MODEL ?? 'claude-haiku-5-5';
 const MAX_BODY_BYTES = 64 * 1024;
 const CACHE_SIZE = 200;
+// What the phone read off the screen, one line per step. Labels are already
+// redacted on the phone. GUIDE_LOG_ELEMENTS=0 turns it off.
+const LOG_ELEMENTS = process.env.GUIDE_LOG_ELEMENTS !== '0';
+
+const describeElements = (elements: GuideRequest['elements']): string =>
+  elements
+    .map(
+      (element) =>
+        `${element.id} "${element.label}"${element.role === 'button' ? '' : ` ${element.role}`}${element.disabled ? ' disabled' : ''}${element.offscreen ? ` (${element.offscreen})` : ''}`,
+    )
+    .join(', ');
 
 const WS_GATEWAY_URL =
   process.env.WS_LLM_BASE_URL ?? 'http://127.0.0.1:47817/production/default/anthropic';
@@ -187,6 +198,7 @@ const handleNextStep = async (req: IncomingMessage, res: ServerResponse) => {
     console.log(
       `[${Date.now() - started}ms${hit ? ' cached' : ''}] step "${request.goal}" @ ${request.screen} (${request.elements.length} elements) -> ${decision.action}${target ? ` "${target.label}"` : ''}: ${decision.say}`,
     );
+    if (LOG_ELEMENTS) console.log(`    on screen: ${describeElements(request.elements)}`);
     return send(res, 200, decision);
   } catch (error) {
     const { status, message } = errorMessage(error);
@@ -218,6 +230,15 @@ const server = createServer(async (req, res) => {
   if (req.method === 'GET' && req.url === '/health') return send(res, 200, { ok: true, model: MODEL });
   if (req.method === 'POST' && req.url === '/next-step') return handleNextStep(req, res);
   if (req.method === 'POST' && req.url === '/plan') return handlePlan(req, res);
+  if (req.method === 'POST' && req.url === '/log') {
+    // Dev-only trace from the app (debugLog in guide-brain.ts).
+    try {
+      console.log(`    app ${(await readBody(req)).slice(0, 4000)}`);
+    } catch {
+      // ignore
+    }
+    return send(res, 204, {});
+  }
   return send(res, 404, { error: 'not found' });
 });
 

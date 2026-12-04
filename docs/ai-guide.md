@@ -32,8 +32,15 @@ Check it with `curl localhost:8787/health`. The server logs every step: goal, sc
 - `GUIDE_MODEL=claude-opus-5-5 npm start` swaps the model if Haiku makes poor choices.
 - Set `ANTHROPIC_API_KEY` to call the Anthropic API directly instead of the gateway.
 
+## Debugging and testing
+
+- In dev builds the app posts what it's doing to the server (`debugLog` in `guide-brain.ts`): `screen changed`, `settle` (the elements it read), `advance` (whether the plan matched on the phone). The server prints these as `app {...}` lines, and prints every element list it got (`on screen: ...`). Turn the element lines off with `GUIDE_LOG_ELEMENTS=0`.
+- `maestro/ai-guide-transfer.yaml` drives the transfer flow end to end on the simulator and saves a screenshot per step. See the header for how to run it.
+
 ## Limits
 
+- Mint sheets are drawn natively; their React view sits off-screen and `presentationOffset` maps it back. It only works once the sheet has finished opening, so the first read can come back short. "unsure" keeps the guide watching and it looks again when the screen changes.
+- The caption is placed where it covers the fewest buttons and never the ringed one, but on a busy screen it still covers something.
 - The native back arrow and the iOS 26 native tab bar are placed by position, not measured: back is at the top left under the safe area, and only the Move tab is known. Other tabs are only reachable by text.
 - A step the plan didn't foresee still costs a round trip (1 to 2 seconds).
 - `localhost` only works from the Simulator. A real device needs your Mac's LAN IP via `setGuideServerUrl`.

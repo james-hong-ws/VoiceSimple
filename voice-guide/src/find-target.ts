@@ -459,6 +459,8 @@ export type ScreenElement = {
   selected: boolean;
   /** Text fields only: whatever has been typed so far (kept on the phone). */
   value: string | null;
+  /** Inside a modal screen or sheet, where the tab bar is hidden. */
+  presented: boolean;
   offscreen: OffscreenHint | null;
   rect: TargetRect | null;
   hostInstance: unknown;
@@ -485,6 +487,9 @@ const BACK_BUTTON_LEFT = 8;
 
 // Keep balances and account numbers on the phone: long digit runs and dollar
 // amounts become "#" before anything is sent off-device.
+// Icon fonts draw glyphs from the private-use area; they read as "" to people.
+const INVISIBLE = /[\uE000-\uF8FF\u200B-\u200F\uFEFF]/g;
+
 const redact = (value: string) =>
   value.replace(/\$\s?[\d,.]+|\d[\d,.\s]{2,}\d/g, '#');
 
@@ -496,6 +501,7 @@ const flatStyle = (style: unknown): Record<string, unknown> => {
 // Screens the user can't see stay mounted: tabs they aren't on, screens under
 // the top of a stack, frozen screens. They still measure as if on screen, which
 // is how a ring ends up over the wrong thing, so skip their whole subtree.
+// (Not pointerEvents="none": Mint's native sheet sets it on its React host.)
 const hidesSubtree = (fiber: Fiber): boolean => {
   const props = fiber.memoizedProps;
   if (fiber.tag === OFFSCREEN_COMPONENT_TAG) {
@@ -505,8 +511,7 @@ const hidesSubtree = (fiber: Fiber): boolean => {
   if (
     props['accessibilityElementsHidden'] === true ||
     props['aria-hidden'] === true ||
-    props['importantForAccessibility'] === 'no-hide-descendants' ||
-    props['pointerEvents'] === 'none'
+    props['importantForAccessibility'] === 'no-hide-descendants'
   ) {
     return true;
   }
@@ -567,7 +572,7 @@ const labelFor = ({ fiber, isInput }: Candidate): string => {
   if (!label && isInput) {
     label = stringProp(props, 'label') || stringProp(props, 'placeholder');
   }
-  if (!label) label = deepText(fiber);
+  if (!label) label = deepText(fiber).replace(INVISIBLE, '').trim();
   if (!label) label = iconName(fiber);
   if (!label) label = (testIdOf(fiber) ?? '').replace(/[-_:]+/g, ' ').trim();
   return redact(label.replace(/\s+/g, ' ').trim()).slice(0, MAX_LABEL_LENGTH);
@@ -591,6 +596,25 @@ const valueOf = ({ fiber, isInput }: Candidate): string | null => {
   return typeof value === 'string' ? value : null;
 };
 
+const isInteractive = (props: Record<string, unknown>) =>
+  typeof props['onPress'] === 'function' ||
+  typeof props['onChangeText'] === 'function';
+
+// A pressable that wraps other pressables (a sheet's dismiss-on-tap backdrop,
+// a card around its own buttons) is a container, not the thing to tap.
+const wrapsInteractive = (fiber: Fiber): boolean => {
+  let found = false;
+  walkSubtree(fiber, (child) => {
+    if (found) return false;
+    if (child.memoizedProps && isInteractive(child.memoizedProps)) {
+      found = true;
+      return false;
+    }
+    return undefined;
+  });
+  return found;
+};
+
 const walkCandidates = (scope: Fiber, skipHidden: boolean): Candidate[] => {
   const found: Candidate[] = [];
   walkSubtree(scope, (fiber) => {
@@ -604,6 +628,7 @@ const walkCandidates = (scope: Fiber, skipHidden: boolean): Candidate[] => {
       return false;
     }
     if (typeof props['onPress'] === 'function') {
+      if (wrapsInteractive(fiber)) return undefined;
       found.push({ fiber, isInput: false });
       return false;
     }
@@ -740,6 +765,7 @@ export const collectScreenElements = async (
     disabled: isDisabled(entry.candidate.fiber),
     selected: isSelected(entry.candidate.fiber),
     value: valueOf(entry.candidate),
+    presented: entry.container !== null,
     offscreen: entry.offscreen,
     rect: entry.rect,
     hostInstance: entry.hostInstance,
@@ -808,6 +834,7 @@ const synthetic = (
     disabled: false,
     selected: false,
     value: null,
+    presented: false,
     offscreen: null,
     rect,
     hostInstance: undefined,

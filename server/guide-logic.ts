@@ -68,8 +68,8 @@ const SHARED_RULES = `- Final actions that move money or place orders (Send, Sub
 
 const APP_MAP = `Where things usually are in the app:
 - Bottom bar tabs: Home (accounts and balances), Move (everything that moves money), Activity (past transactions), plus Discover and Planning on some versions.
-- Move tab: Interac e-Transfer (send money to a person), Add money (deposit from a bank), Transfer between your own accounts, Withdraw to a bank, Recurring transfers (scheduled deposits), Pay bills.
-- Moving money between your own Wealthsimple accounts (for example savings or TFSA to chequing) is a transfer: Move, then the transfer option, then choose From and To.
+- Move tab, exact labels from the top: "What do you want to do?" (a search box), Add money (deposit from a bank), Transfer money (between your own Wealthsimple accounts), Convert money, VISA Debit, e-Transfer (Interac, send to a person), Pay bill, Wealthsimple Pay, International transfer, Send wire, Receive wire; further down: Add account, Deposit cheque, Recurring transfers (scheduled deposits), Recurring investments.
+- Moving money between your own Wealthsimple accounts (for example savings to chequing) is Transfer money: Move tab, then Transfer money, then the From picker (choose an account in the sheet), the To picker, then Next, then the amount.
 - Profile and settings are behind the profile icon at the top of Home: documents, tax slips, statements, personal details, security and notifications live there.`;
 
 export const SYSTEM_PROMPT = `${ROLE_AND_SCOPE}
@@ -84,7 +84,7 @@ Choose exactly one action:
 - "back": the user is in the wrong place and needs to go back, and no back element is listed. say: "Tap the back arrow at the top left." If "Back arrow (top left)" or a close button is listed, use "point" at it instead.
 - "done": the goal is reached, or the user has already tapped the final action.
 - "refuse": as described above.
-- "unsure": you can't find a way forward from here. Say so briefly and suggest they tap Stop and ask again.
+- "unsure": you can't find a way forward from what's listed (it may still be loading, or a sheet may be opening). Say briefly what to look for; the app keeps watching and asks you again when the screen changes.
 
 Rules:
 ${SHARED_RULES}
