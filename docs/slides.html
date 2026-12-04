@@ -1,0 +1,336 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>VoiceSimple: a voice guide for the Wealthsimple app</title>
+<style>
+  :root {
+    --bg: #f6f3ee;
+    --ink: #1a1a1a;
+    --muted: #5c5c5c;
+    --line: #d9d3c9;
+    --mint: #0f9d77;
+    --mint-soft: #d8f1e8;
+    --warn: #b85c00;
+    --warn-soft: #fbe9d6;
+    --card: #ffffff;
+    --serif: "Iowan Old Style", "Palatino Linotype", Palatino, Georgia, serif;
+    --sans: -apple-system, BlinkMacSystemFont, "Segoe UI", Helvetica, Arial, sans-serif;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html, body { height: 100%; background: var(--bg); color: var(--ink); font-family: var(--sans); }
+  body { overflow: hidden; }
+
+  .deck { position: relative; width: 100vw; height: 100vh; }
+  .slide {
+    position: absolute; inset: 0;
+    padding: 7vh 8vw 10vh;
+    display: flex; flex-direction: column; justify-content: center;
+    opacity: 0; visibility: hidden; transform: translateY(12px);
+    transition: opacity .35s ease, transform .35s ease, visibility 0s .35s;
+  }
+  .slide.active { opacity: 1; visibility: visible; transform: none; transition: opacity .35s ease, transform .35s ease; }
+  @media (prefers-reduced-motion: reduce) { .slide, .slide.active { transition: none; transform: none; } }
+
+  .kicker { font-size: 15px; letter-spacing: .14em; text-transform: uppercase; color: var(--mint); font-weight: 700; margin-bottom: 18px; }
+  h1 { font-family: var(--serif); font-weight: 400; font-size: clamp(44px, 6.4vw, 92px); line-height: 1.02; letter-spacing: -.02em; }
+  h2 { font-family: var(--serif); font-weight: 400; font-size: clamp(34px, 4.2vw, 60px); line-height: 1.08; letter-spacing: -.015em; margin-bottom: 4vh; max-width: 22ch; }
+  h3 { font-size: 20px; font-weight: 700; margin-bottom: 8px; }
+  p, li { font-size: clamp(17px, 1.45vw, 22px); line-height: 1.5; }
+  .lede { font-size: clamp(20px, 1.9vw, 28px); color: var(--muted); max-width: 40ch; margin-top: 3vh; line-height: 1.4; }
+  .muted { color: var(--muted); }
+  .small { font-size: 14px; line-height: 1.45; }
+
+  .grid { display: grid; gap: 22px; }
+  .g2 { grid-template-columns: repeat(2, 1fr); }
+  .g3 { grid-template-columns: repeat(3, 1fr); }
+  .g4 { grid-template-columns: repeat(4, 1fr); }
+  .card { background: var(--card); border: 1px solid var(--line); border-radius: 18px; padding: 26px; }
+  .card p { font-size: 17px; color: var(--muted); }
+
+  .stat .num { font-family: var(--serif); font-size: clamp(44px, 4.6vw, 72px); line-height: 1; letter-spacing: -.02em; margin-bottom: 12px; }
+  .stat .num.mint { color: var(--mint); }
+  .stat p { font-size: 17px; color: var(--ink); }
+  .src { display: block; margin-top: 12px; font-size: 12.5px; color: var(--muted); }
+  .src a { color: var(--muted); }
+
+  /* Placeholder for data still to come from Unwrap */
+  .todo { border: 2px dashed var(--warn); background: var(--warn-soft); }
+  .todo .num { color: var(--warn); }
+  .todo-tag { display: inline-block; font-size: 12px; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; color: var(--warn); margin-bottom: 10px; }
+
+  .steps { counter-reset: s; list-style: none; display: grid; gap: 16px; }
+  .steps li { counter-increment: s; display: grid; grid-template-columns: 44px 1fr; gap: 16px; align-items: start; }
+  .steps li::before { content: counter(s); width: 44px; height: 44px; border-radius: 50%; background: var(--ink); color: var(--bg); display: grid; place-items: center; font-weight: 700; font-size: 18px; }
+  .steps b { display: block; font-size: 20px; }
+  .steps span { color: var(--muted); font-size: 17px; }
+
+  .split { display: grid; grid-template-columns: 1.15fr .85fr; gap: 6vw; align-items: center; }
+
+  /* Phone mock */
+  .phone { width: 280px; height: 560px; border-radius: 42px; background: #111; padding: 12px; margin: 0 auto; box-shadow: 0 30px 60px rgba(0,0,0,.18); }
+  .screen { position: relative; width: 100%; height: 100%; border-radius: 32px; background: #fff; overflow: hidden; font-size: 13px; }
+  .screen .top { padding: 46px 20px 10px; font-weight: 700; font-size: 20px; }
+  .row { margin: 0 16px 10px; padding: 14px; border-radius: 12px; background: #f3f3f3; display: flex; justify-content: space-between; }
+  .row.target { position: relative; background: #fff; outline: 3px solid var(--mint); outline-offset: 3px; animation: pulse 1.6s ease-in-out infinite; }
+  @keyframes pulse { 50% { outline-color: rgba(15,157,119,.35); } }
+  @media (prefers-reduced-motion: reduce) { .row.target { animation: none; } }
+  .caption { position: absolute; left: 14px; right: 14px; bottom: 74px; background: var(--ink); color: #fff; border-radius: 14px; padding: 12px 14px; font-size: 13px; line-height: 1.4; }
+  .caption .spk { color: var(--mint-soft); font-weight: 700; display: block; margin-bottom: 4px; font-size: 11px; letter-spacing: .08em; text-transform: uppercase; }
+  .stop { position: absolute; left: 50%; bottom: 22px; transform: translateX(-50%); background: #fff; border: 2px solid var(--ink); border-radius: 999px; padding: 8px 22px; font-weight: 700; }
+  .tabbar { position: absolute; left: 0; right: 0; bottom: 0; height: 0; }
+
+  .pill { display: inline-block; padding: 6px 14px; border-radius: 999px; font-size: 14px; font-weight: 700; }
+  .pill.yes { background: var(--mint-soft); color: #0a6b51; }
+  .pill.no { background: var(--warn-soft); color: var(--warn); }
+
+  table { width: 100%; border-collapse: collapse; background: var(--card); border-radius: 16px; overflow: hidden; border: 1px solid var(--line); }
+  th, td { text-align: left; padding: 16px 20px; border-bottom: 1px solid var(--line); font-size: 18px; vertical-align: top; }
+  th { font-size: 13px; text-transform: uppercase; letter-spacing: .1em; color: var(--muted); background: #faf8f4; }
+  tr:last-child td { border-bottom: none; }
+
+  .nudge { background: var(--card); border: 1px solid var(--line); border-left: 6px solid var(--mint); border-radius: 14px; padding: 18px 22px; }
+  .nudge .when { font-size: 13px; text-transform: uppercase; letter-spacing: .1em; color: var(--muted); font-weight: 700; margin-bottom: 6px; }
+  .nudge .say { font-family: var(--serif); font-size: 21px; line-height: 1.35; }
+
+  .quote { font-family: var(--serif); font-size: clamp(26px, 2.6vw, 38px); line-height: 1.3; max-width: 30ch; }
+
+  /* Chrome */
+  .bar { position: fixed; left: 0; bottom: 0; height: 4px; background: var(--mint); transition: width .3s ease; z-index: 5; }
+  .nav { position: fixed; right: 3vw; bottom: 3vh; display: flex; gap: 10px; align-items: center; z-index: 5; }
+  .nav button { width: 46px; height: 46px; border-radius: 50%; border: 1px solid var(--line); background: var(--card); font-size: 20px; cursor: pointer; color: var(--ink); }
+  .nav button:focus-visible { outline: 3px solid var(--mint); outline-offset: 2px; }
+  .count { font-size: 14px; color: var(--muted); min-width: 56px; text-align: center; font-variant-numeric: tabular-nums; }
+  .brand { position: fixed; left: 8vw; bottom: 3.6vh; font-size: 14px; color: var(--muted); z-index: 5; }
+  .sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
+
+  @media (max-width: 900px) {
+    .g3, .g4, .g2, .split { grid-template-columns: 1fr; }
+    body { overflow: auto; }
+    .slide { padding: 6vh 6vw 12vh; overflow-y: auto; justify-content: flex-start; }
+    .phone { display: none; }
+  }
+</style>
+</head>
+<body>
+<main class="deck" id="deck" aria-roledescription="slideshow" aria-label="VoiceSimple pitch">
+
+  <!-- 1. Title -->
+  <section class="slide" aria-label="Title">
+    <div class="kicker">Hacksimple · Accessibility</div>
+    <h1>Say where you want to go.<br>We'll show you the way.</h1>
+    <p class="lede">VoiceSimple is a voice guide that sits on top of the Wealthsimple app. It highlights the real button, reads each step out loud, and teaches you the app while you use it.</p>
+  </section>
+
+  <!-- 2. Problem -->
+  <section class="slide" aria-label="The problem">
+    <div class="kicker">The problem</div>
+    <h2>The app keeps getting more powerful. That makes things harder to find.</h2>
+    <div class="grid g3">
+      <div class="card"><h3>"Where is it?"</h3><p>Transfers, auto-deposits and tax slips sit a few taps deep, behind tabs and sheets people don't open often.</p></div>
+      <div class="card"><h3>"I can't read it"</h3><p>Small text, low contrast and icon-only buttons shut out people with low vision, and people who just forgot their glasses.</p></div>
+      <div class="card"><h3>"Did I do it right?"</h3><p>With money, a wrong tap is scary. People stop halfway, contact support, or never try.</p></div>
+    </div>
+  </section>
+
+  <!-- 3. Public stats -->
+  <section class="slide" aria-label="The numbers">
+    <div class="kicker">The numbers</div>
+    <h2>This isn't a small group.</h2>
+    <div class="grid g4">
+      <div class="card stat">
+        <div class="num mint">2.2M</div>
+        <p>Canadians aged 15+ (7.4%) have a seeing disability that limits daily activities.</p>
+        <span class="src">Statistics Canada, <a href="https://www150.statcan.gc.ca/n1/pub/11-627-m/11-627-m2025002-eng.htm">Seeing disabilities, 2022</a></span>
+      </div>
+      <div class="card stat">
+        <div class="num mint">94.8%</div>
+        <p>of the top 1M home pages fail automated WCAG checks. Low-contrast text alone shows up on 79.1%.</p>
+        <span class="src">WebAIM, <a href="https://webaim.org/projects/million/2025">The WebAIM Million 2025</a></span>
+      </div>
+      <div class="card stat">
+        <div class="num mint">40%</div>
+        <p>of older adults surveyed had run into trouble using ATMs or banking apps.</p>
+        <span class="src">Kuang et al., <a href="https://www.mingmingfan.com/papers/DIS21_Older_Adults_Banking_Survey.pdf">"Too old to bank digitally?"</a>, DIS '21 (n=155)</span>
+      </div>
+      <div class="card stat">
+        <div class="num mint">65%</div>
+        <p>of Canadians hadn't asked anyone for financial advice in the past 12 months.</p>
+        <span class="src">FCAC, <a href="https://www.canada.ca/en/financial-consumer-agency/news/2025/11/survey-findings-offer-glimpse-into-how-canadians-seek-financial-advice.html">2024 Canadian Financial Capability Survey</a></span>
+      </div>
+    </div>
+  </section>
+
+  <!-- 4. Our customers (Unwrap) -->
+  <section class="slide" aria-label="What our clients tell us">
+    <div class="kicker">What our clients tell us</div>
+    <h2>Clients keep telling us they can't find things.</h2>
+    <div class="grid g3">
+      <div class="card stat">
+        <div class="num">21,300</div>
+        <p>pieces of feedback about not being able to find a feature or getting lost in the app (last 90 days)</p>
+      </div>
+      <div class="card stat">
+        <div class="num">279</div>
+        <p>about accessibility: text size, contrast, VoiceOver and screen readers (last 90 days)</p>
+      </div>
+      <div class="card stat">
+        <div class="num">49,000</div>
+        <p>support contacts that were really "how do I…?" questions: transfers, deposits, tax slips (last 90 days)</p>
+      </div>
+    </div>
+    <p class="small muted" style="margin-top:22px">Placeholder: Unwrap trend chart of navigation and accessibility feedback over time.</p>
+    <span class="src">Source: Unwrap, Client Insights view, 5 Sep – 3 Dec 2026. Counted by keyword match on feedback summaries (navigation, how-to) and full text (accessibility).</span>
+  </section>
+
+  <!-- 5. How it works -->
+  <section class="slide" aria-label="How it works">
+    <div class="split">
+      <div>
+        <div class="kicker">How it works</div>
+        <h2>Ask for where you want to go. Follow the ring.</h2>
+        <ol class="steps">
+          <li><div><b>Say it</b><span>"Send money to my sister", "Where are my tax slips?"</span></div></li>
+          <li><div><b>See it</b><span>A ring sits on the real button. If it's offscreen, an arrow tells you to scroll.</span></div></li>
+          <li><div><b>Hear it</b><span>Each step is read out loud in plain language.</span></div></li>
+          <li><div><b>Stop anytime</b><span>One big Stop button. You're always in control.</span></div></li>
+        </ol>
+      </div>
+      <div aria-hidden="true">
+        <div class="phone"><div class="screen">
+          <div class="top">Move</div>
+          <div class="row"><span>Deposit</span><span>›</span></div>
+          <div class="row target"><span>Transfer</span><span>›</span></div>
+          <div class="row"><span>Withdraw</span><span>›</span></div>
+          <div class="row"><span>Interac e-Transfer</span><span>›</span></div>
+          <div class="caption"><span class="spk">🔊 Step 2 of 5</span>Tap <b>Transfer</b> to move money between your accounts.</div>
+          <div class="stop">Stop</div>
+        </div></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- 6. Accessibility -->
+  <section class="slide" aria-label="Built for accessibility">
+    <div class="kicker">Accessibility</div>
+    <h2>You don't need to read the screen to use it.</h2>
+    <div class="grid g2">
+      <div class="card"><h3>🔊 Every step, read aloud</h3><p>Low-vision clients hear what to do and where it is, without hunting for small text.</p></div>
+      <div class="card"><h3>📱 Works with VoiceOver</h3><p>The guide moves screen-reader focus to the right element and announces it.</p></div>
+      <div class="card"><h3>🎯 Points at the real button</h3><p>No made-up screens. The ring stays on the live element as the app changes.</p></div>
+      <div class="card"><h3>🧘 Calm by default</h3><p>Respects Reduce Motion, can be stopped at any point, and never rushes you.</p></div>
+    </div>
+  </section>
+
+  <!-- 7. Teaching -->
+  <section class="slide" aria-label="It teaches">
+    <div class="split">
+      <div>
+        <div class="kicker">It teaches</div>
+        <h2>Show people once, and they don't need to ask again.</h2>
+        <p class="lede" style="margin-top:0">Most help just answers the question. VoiceSimple walks you through the real app, so the second time you do it yourself. That means fewer "how do I…?" support contacts and more clients who feel at home in the app.</p>
+      </div>
+      <div class="card stat">
+        <div class="num">~16,700</div>
+        <p>"How do I…" support contacts per month that a guided walkthrough could answer</p>
+        <span class="src">Unwrap, average of Oct and Nov 2026</span>
+      </div>
+    </div>
+  </section>
+
+  <!-- 8. Agent taps for you -->
+  <section class="slide" aria-label="Next: it can tap for you">
+    <div class="kicker">Next: it taps for you</div>
+    <h2>It handles the taps. You keep the decisions.</h2>
+    <table>
+      <thead><tr><th>Step</th><th>Who does it</th><th>Why</th></tr></thead>
+      <tbody>
+        <tr><td>Open Move tab, pick Transfer, choose accounts</td><td><span class="pill yes">Agent can tap</span></td><td class="muted">Navigation only, nothing changes yet</td></tr>
+        <tr><td>Enter the amount or pick the recipient</td><td><span class="pill no">You</span></td><td class="muted">Money and people are critical inputs</td></tr>
+        <tr><td>Confirm, Send, Buy, Sell, Submit</td><td><span class="pill no">You, always</span></td><td class="muted">"Tap it yourself when you're ready"</td></tr>
+      </tbody>
+    </table>
+    <p class="small muted" style="margin-top:18px">This opens the app to people with motor or dexterity limits, not only people with low vision. Today's prototype points only and never taps.</p>
+  </section>
+
+  <!-- 9. Financial literacy -->
+  <section class="slide" aria-label="Financial literacy">
+    <div class="kicker">Financial literacy</div>
+    <h2>It speaks up when something's worth knowing.</h2>
+    <div class="grid g3">
+      <div class="nudge"><div class="when">Withdrawing from a TFSA</div><div class="say">"The room you take out comes back on January 1st, not today. Putting it back this year could put you over your limit."</div></div>
+      <div class="nudge"><div class="when">Withdrawing from an RRSP</div><div class="say">"RRSP withdrawals have tax withheld, and they count as income this year."</div></div>
+      <div class="nudge"><div class="when">Close to your contribution limit</div><div class="say">"Going over your TFSA limit costs 1% a month on the excess. Want to check your room first?"</div></div>
+    </div>
+    <p class="small muted" style="margin-top:22px">These are reminders, not advice. Questions about what to buy or sell get declined, and that rule is enforced on the server.</p>
+  </section>
+
+  <!-- 10. Guardrails -->
+  <section class="slide" aria-label="Guardrails">
+    <div class="kicker">Trust</div>
+    <h2>Guardrails are in the code, not just the prompt.</h2>
+    <div class="grid g3">
+      <div class="card"><h3>Only what's on screen</h3><p>The guide can only point at elements it can see. If it isn't sure, it says so.</p></div>
+      <div class="card"><h3>Final actions stay yours</h3><p>Submit, Confirm, Send money, Buy and Sell always end with "tap it yourself when you're ready".</p></div>
+      <div class="card"><h3>Navigation, not advice</h3><p>Money and investing questions get declined. Amounts are masked before anything leaves the phone.</p></div>
+    </div>
+  </section>
+
+  <!-- 11. Close -->
+  <section class="slide" aria-label="Closing">
+    <div class="kicker">VoiceSimple</div>
+    <p class="quote">Everyone should be able to find their way around their own money, whether they can read the screen or not.</p>
+    <p class="lede">Works today: AI guidance for any flow in the app, a ring on the real button, and server-side guardrails.<br>Next: voice input and output, tapping for you, and financial nudges.</p>
+  </section>
+
+</main>
+
+<div class="bar" id="bar"></div>
+<div class="brand">VoiceSimple · Hacksimple 2026</div>
+<nav class="nav" aria-label="Slide controls">
+  <button id="prev" aria-label="Previous slide">‹</button>
+  <span class="count" id="count" aria-hidden="true"></span>
+  <button id="next" aria-label="Next slide">›</button>
+</nav>
+<div class="sr-only" aria-live="polite" id="live"></div>
+
+<script>
+  const slides = [...document.querySelectorAll('.slide')];
+  const bar = document.getElementById('bar');
+  const count = document.getElementById('count');
+  const live = document.getElementById('live');
+  let i = Math.max(0, Math.min(slides.length - 1, (parseInt(location.hash.slice(1), 10) || 1) - 1));
+
+  function show(n) {
+    i = Math.max(0, Math.min(slides.length - 1, n));
+    slides.forEach((s, k) => {
+      s.classList.toggle('active', k === i);
+      s.setAttribute('aria-hidden', k === i ? 'false' : 'true');
+    });
+    bar.style.width = ((i + 1) / slides.length * 100) + '%';
+    count.textContent = (i + 1) + ' / ' + slides.length;
+    live.textContent = 'Slide ' + (i + 1) + ' of ' + slides.length + ': ' + slides[i].getAttribute('aria-label');
+    history.replaceState(null, '', '#' + (i + 1));
+  }
+
+  document.getElementById('prev').onclick = () => show(i - 1);
+  document.getElementById('next').onclick = () => show(i + 1);
+  document.addEventListener('keydown', e => {
+    if (['ArrowRight', 'PageDown', ' '].includes(e.key)) { e.preventDefault(); show(i + 1); }
+    if (['ArrowLeft', 'PageUp'].includes(e.key)) { e.preventDefault(); show(i - 1); }
+    if (e.key === 'Home') show(0);
+    if (e.key === 'End') show(slides.length - 1);
+  });
+  let x0 = null;
+  document.addEventListener('touchstart', e => { x0 = e.touches[0].clientX; }, { passive: true });
+  document.addEventListener('touchend', e => {
+    if (x0 === null) return;
+    const dx = e.changedTouches[0].clientX - x0;
+    if (Math.abs(dx) > 50) show(i + (dx < 0 ? 1 : -1));
+    x0 = null;
+  });
+  show(i);
+</script>
+</body>
+</html>
