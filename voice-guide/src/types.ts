@@ -57,6 +57,8 @@ export type GuideNavigationRef = {
   addListener: (type: 'state', callback: () => void) => () => void;
   /** React Navigation's ref has this; AI mode uses it to point at the native back arrow. */
   canGoBack?: () => boolean;
+  /** React Navigation's ref has this; tells AI mode if the tab bar and back arrow are showing. */
+  getRootState?: () => unknown;
 };
 
 export const ANY_SCREEN = '*';

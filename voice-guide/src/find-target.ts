@@ -448,7 +448,13 @@ export const findScrollHint = async (
 export type OffscreenHint = ScrollHint | 'left' | 'right';
 
 /** Identifies an element across renders, so we can find it again on fresh fibers. */
-export type ElementKey = { label: string; role: string; testID: string | null };
+export type ElementKey = {
+  label: string;
+  role: string;
+  testID: string | null;
+  /** Text around it (its row, card or section) when other buttons share the label. */
+  context: string;
+};
 
 export type ScreenElement = {
   id: string;
@@ -719,11 +725,42 @@ const locate = async (
 
 const scopeFor = (root: Fiber, scoped: Fiber | null) => scoped ?? root;
 
-const keyOf = (candidate: Candidate): ElementKey => ({
-  label: labelFor(candidate),
-  role: roleFor(candidate),
-  testID: testIdOf(candidate.fiber),
-});
+const MAX_CONTEXT_HOPS = 6;
+const MAX_CONTEXT_LENGTH = 60;
+const contextCache = new WeakMap<object, string>();
+
+// The nearest text around an element that isn't its own label: the row, card
+// or section it sits in. "Buy" alone is ambiguous on a search results list;
+// "Buy" in "BB, BlackBerry Ltd, NYSE" isn't.
+const computeContext = (candidate: Candidate, label: string): string => {
+  let current = candidate.fiber.return;
+  for (let hop = 0; current && hop < MAX_CONTEXT_HOPS; hop++) {
+    const text = deepText(current).replace(INVISIBLE, '').replace(/\s+/g, ' ');
+    const rest = text.replace(label, '').replace(/\s+/g, ' ').trim();
+    if (rest.length >= 2) return redact(rest).slice(0, MAX_CONTEXT_LENGTH);
+    current = current.return;
+  }
+  return '';
+};
+
+const contextFor = (candidate: Candidate, label: string): string => {
+  const props = candidate.fiber.memoizedProps;
+  const cached = props ? contextCache.get(props) : undefined;
+  if (cached !== undefined) return cached;
+  const context = computeContext(candidate, label);
+  if (props) contextCache.set(props, context);
+  return context;
+};
+
+const keyOf = (candidate: Candidate, withContext = false): ElementKey => {
+  const label = labelFor(candidate);
+  return {
+    label,
+    role: roleFor(candidate),
+    testID: testIdOf(candidate.fiber),
+    context: withContext ? contextFor(candidate, label) : '',
+  };
+};
 
 /** Cheap fingerprint of what's tappable; changes when the screen meaningfully changes. */
 export const screenSignature = (root: Fiber, scoped: Fiber | null): string =>
@@ -741,10 +778,19 @@ export const collectScreenElements = async (
   scoped: Fiber | null,
 ): Promise<ScreenElement[]> => {
   const candidates = findCandidates(scopeFor(root, scoped));
+  // Context only where it's needed: labels that appear more than once.
+  const counts = new Map<string, number>();
+  for (const candidate of candidates) {
+    const id = `${labelFor(candidate)}|${roleFor(candidate)}`;
+    counts.set(id, (counts.get(id) ?? 0) + 1);
+  }
   const located = await Promise.all(
     candidates.map(async (candidate) => ({
       candidate,
-      key: keyOf(candidate),
+      key: keyOf(
+        candidate,
+        (counts.get(`${labelFor(candidate)}|${roleFor(candidate)}`) ?? 0) > 1,
+      ),
       container: nearestPresentedContainer(candidate.fiber),
       ...(await locate(candidate.fiber)),
     })),
@@ -802,6 +848,12 @@ const sameKey = (a: ElementKey, b: ElementKey) =>
     ? a.testID === b.testID && a.role === b.role
     : a.label === b.label && a.role === b.role;
 
+const distance = (a: TargetRect, b: TargetRect) =>
+  Math.hypot(
+    a.x + a.width / 2 - (b.x + b.width / 2),
+    a.y + a.height / 2 - (b.y + b.height / 2),
+  );
+
 /**
  * Find an element again on the live tree. React swaps its internal nodes on
  * re-render, so holding on to the old one goes stale; looking it up by label
@@ -811,6 +863,8 @@ export const findElement = async (
   root: Fiber,
   scoped: Fiber | null,
   element: Pick<ScreenElement, 'key' | 'fixedRect'>,
+  /** Where it was last seen: among look-alikes, the closest one is ours. */
+  near: TargetRect | null = null,
 ): Promise<LocatedElement | null> => {
   if (element.fixedRect) {
     const rect = element.fixedRect();
@@ -825,9 +879,18 @@ export const findElement = async (
         }
       : null;
   }
-  const matches = findCandidates(scopeFor(root, scoped)).filter((candidate) =>
+  let matches = findCandidates(scopeFor(root, scoped)).filter((candidate) =>
     sameKey(keyOf(candidate), element.key),
   );
+  // Several buttons share the label: keep the ones in the same row or card.
+  if (matches.length > 1 && element.key.context) {
+    const sameContext = matches.filter(
+      (candidate) =>
+        contextFor(candidate, element.key.label) === element.key.context,
+    );
+    if (sameContext.length > 0) matches = sameContext;
+  }
+  let best: { located: LocatedElement; score: number } | null = null;
   let fallback: LocatedElement | null = null;
   for (const candidate of matches) {
     const where = await locate(candidate.fiber);
@@ -837,10 +900,15 @@ export const findElement = async (
       selected: isSelected(candidate.fiber),
       value: valueOf(candidate),
     };
-    if (where.rect) return located;
-    if (where.offscreen && !fallback) fallback = located;
+    if (where.rect) {
+      if (!near) return located;
+      const score = distance(where.rect, near);
+      if (!best || score < best.score) best = { located, score };
+    } else if (where.offscreen && !fallback) {
+      fallback = located;
+    }
   }
-  return fallback;
+  return best?.located ?? fallback;
 };
 
 const synthetic = (
@@ -853,7 +921,7 @@ const synthetic = (
   if (!rect) return null;
   return {
     id: `e${index}`,
-    key: { label, role, testID: null },
+    key: { label, role, testID: null, context: '' },
     label,
     role,
     disabled: false,
@@ -867,12 +935,13 @@ const synthetic = (
   };
 };
 
-/** The iOS 26+ native tab bar isn't in the React tree, so add the Move tab by position. */
-export const syntheticMoveTab = (
+/** The iOS 26+ native tab bar isn't in the React tree, so add its tabs by position. */
+export const syntheticTab = (
   index: number,
+  label: string,
   target: NativeTabTarget,
 ): ScreenElement | null =>
-  synthetic(index, 'Move tab (bottom bar)', 'tab', () => nativeTabRect(target));
+  synthetic(index, label, 'tab', () => nativeTabRect(target));
 
 /** True when the screen already lists something that works as "back". */
 export const hasBackElement = (elements: ScreenElement[]): boolean =>

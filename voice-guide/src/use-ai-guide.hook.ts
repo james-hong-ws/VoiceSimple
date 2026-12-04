@@ -16,7 +16,7 @@ import {
   hasBackElement,
   screenSignature,
   syntheticBack,
-  syntheticMoveTab,
+  syntheticTab,
   type OffscreenHint,
   type ScreenElement,
   type TargetRect,
@@ -50,9 +50,54 @@ const PLAN_LOOKAHEAD = 3;
 const FOCUS_DELAY_MS = 700;
 const MAX_STEPS = 20;
 const MAX_HISTORY = 20;
-const NATIVE_MOVE_TAB: NativeTabTarget = { nativeTab: 2, tabCount: 4 };
-// Only a real Move tab counts; a "Move money" card on Home doesn't replace it.
-const MOVE_TAB_LABEL = /^move( tab)?$/i;
+// The iOS 26+ native tab bar, left to right. `match` spots a real element that
+// already stands for the tab, so we don't add a second one.
+const NATIVE_TAB_COUNT = 4;
+const NATIVE_TABS: { label: string; match: RegExp; target: NativeTabTarget }[] =
+  [
+    { label: 'Home tab (bottom bar)', match: /^home( tab)?$/i, nativeTab: 0 },
+    {
+      label: 'Search tab (bottom bar)',
+      match: /^(search|discover)( tab)?$/i,
+      nativeTab: 1,
+    },
+    { label: 'Move tab (bottom bar)', match: /^move( tab)?$/i, nativeTab: 2 },
+    {
+      label: 'Activity tab (bottom bar)',
+      match: /^activity( tab)?$/i,
+      nativeTab: 3,
+    },
+  ].map(({ label, match, nativeTab }) => ({
+    label,
+    match,
+    target: { nativeTab, tabCount: NATIVE_TAB_COUNT },
+  }));
+
+type NavState = { type?: unknown; index?: unknown; routes?: unknown };
+
+const isNavState = (value: unknown): value is NavState =>
+  typeof value === 'object' && value !== null && 'routes' in value;
+
+/**
+ * Is the user on a screen pushed onto a stack (or a modal)? Then the native
+ * header shows a back arrow and the tab bar is hidden. Null if we can't tell.
+ */
+const onPushedScreen = (navigationRef: GuideNavigationRef): boolean | null => {
+  const root = navigationRef.getRootState?.();
+  if (!isNavState(root)) return null;
+  let state: NavState = root;
+  for (;;) {
+    const index = typeof state.index === 'number' ? state.index : 0;
+    const routes = Array.isArray(state.routes) ? state.routes : [];
+    const route: unknown = routes[index];
+    const child =
+      typeof route === 'object' && route !== null && 'state' in route
+        ? route.state
+        : undefined;
+    if (!isNavState(child)) return state.type === 'stack' && index > 0;
+    state = child;
+  }
+};
 const TEXT_FIELD_ROLE = 'text field';
 
 export type AiGuideStatus = 'idle' | 'thinking' | 'guiding' | 'done';
@@ -69,6 +114,8 @@ type Target = {
   /** The screen it was pointed on. Leaving that screen finishes the step. */
   routeKey: string | null;
   wasSelected: boolean;
+  /** Last place we saw it; picks ours out of look-alikes. */
+  lastRect: TargetRect | null;
   lastValue: string | null;
   steadyTicks: number;
 };
@@ -79,6 +126,7 @@ const toWire = (element: ScreenElement): GuideWireElement => ({
   role: element.role,
   disabled: element.disabled,
   offscreen: element.offscreen,
+  ...(element.key.context ? { context: element.key.context } : {}),
 });
 
 const words = (value: string) =>
@@ -123,16 +171,13 @@ const bestMatch = (
   planned: string,
   elements: ScreenElement[],
 ): ScreenElement | null => {
-  let best: { element: ScreenElement; score: number } | null = null;
-  for (const element of elements) {
-    // Prefer on-screen and enabled over offscreen or disabled on ties.
-    const score =
-      labelScore(planned, element) * 4 +
-      (element.rect ? 2 : 0) +
-      (element.disabled ? 0 : 1);
-    if (score >= 4 && (!best || score > best.score)) best = { element, score };
-  }
-  return best?.element ?? null;
+  const fits = elements.map((element) => labelScore(planned, element));
+  const top = Math.max(0, ...fits);
+  if (top === 0) return null;
+  const candidates = elements.filter((_, index) => fits[index] === top);
+  // Several "Buy" buttons fit equally well: the plan can't say which one, so
+  // let the brain pick with the context it gets.
+  return candidates.length === 1 ? candidates[0] ?? null : null;
 };
 
 const findPlanned = (
@@ -155,7 +200,33 @@ const findPlanned = (
 const sameElement = (a: ScreenElement, b: ScreenElement) =>
   a.key.testID && b.key.testID
     ? a.key.testID === b.key.testID && a.role === b.role
-    : a.label === b.label && a.role === b.role;
+    : a.label === b.label &&
+      a.role === b.role &&
+      (!a.key.context || !b.key.context || a.key.context === b.key.context);
+
+const centerDistance = (a: TargetRect | null, b: TargetRect | null) =>
+  a && b
+    ? Math.hypot(
+        a.x + a.width / 2 - (b.x + b.width / 2),
+        a.y + a.height / 2 - (b.y + b.height / 2),
+      )
+    : 0;
+
+/** The element on this screen that is our target: same key, closest to where it was. */
+const findSame = (target: Target, elements: ScreenElement[]) => {
+  const matches = elements.filter((element) =>
+    sameElement(element, target.element),
+  );
+  return matches.reduce<ScreenElement | undefined>(
+    (best, element) =>
+      !best ||
+      centerDistance(element.rect, target.lastRect) <
+        centerDistance(best.rect, target.lastRect)
+        ? element
+        : best,
+    undefined,
+  );
+};
 
 export const offscreenHintText = (hint: OffscreenHint): string => {
   switch (hint) {
@@ -233,16 +304,24 @@ export const useAiGuide = (opts: {
       const elements = await collectScreenElements(screen.root, screen.scoped);
 
       const extra: ScreenElement[] = [];
-      // Modal screens and sheets cover the tab bar, so there's no Move tab to point at.
-      const coversTabBar = elements.some((element) => element.presented);
-      if (
-        !coversTabBar &&
-        !elements.some((element) => MOVE_TAB_LABEL.test(element.label.trim()))
-      ) {
-        const tab = syntheticMoveTab(elements.length, NATIVE_MOVE_TAB);
-        if (tab) extra.push(tab);
+      // Modals and sheets cover the tab bar and bring their own Close button;
+      // pushed screens hide the tab bar and show a back arrow.
+      const inModal = elements.some((element) => element.presented);
+      const pushed = onPushedScreen(navigationRef);
+      if (!inModal && pushed !== true) {
+        for (const tab of NATIVE_TABS) {
+          if (elements.some((element) => tab.match.test(element.label.trim())))
+            continue;
+          const element = syntheticTab(
+            elements.length + extra.length,
+            tab.label,
+            tab.target,
+          );
+          if (element) extra.push(element);
+        }
       }
-      if (navigationRef.canGoBack?.() && !hasBackElement(elements)) {
+      const hasBack = pushed ?? navigationRef.canGoBack?.() ?? false;
+      if (hasBack && !inModal && !hasBackElement(elements)) {
         const back = syntheticBack(
           elements.length + extra.length,
           initialWindowMetrics?.insets.top ?? 0,
@@ -319,6 +398,7 @@ export const useAiGuide = (opts: {
         element,
         routeKey: navigationRef.getCurrentRoute()?.key ?? null,
         wasSelected: element.selected,
+        lastRect: element.rect,
         lastValue: element.value,
         steadyTicks: 0,
       };
@@ -492,12 +572,11 @@ export const useAiGuide = (opts: {
         // so moving to another screen is what tells us the step is done.
         const moved = Boolean(target && target.routeKey !== screen.routeKey);
         if (target && !targetDone && !moved) {
-          const still = elements.find((element) =>
-            sameElement(element, target.element),
-          );
+          const still = findSame(target, elements);
           const nowSelected = Boolean(still?.selected && !target.wasSelected);
           if (still && !nowSelected) {
             target.element = still;
+            if (still.rect) target.lastRect = still.rect;
             showTarget(still);
             return;
           }
@@ -565,13 +644,19 @@ export const useAiGuide = (opts: {
     if (target.routeKey !== screen.routeKey) return;
 
     // Follow the real element: find it again and re-measure.
-    const found = await findElement(screen.root, screen.scoped, target.element);
+    const found = await findElement(
+      screen.root,
+      screen.scoped,
+      target.element,
+      target.lastRect,
+    );
     if (session !== sessionRef.current || targetRef.current !== target) return;
     if (!found) {
       await settle(screen, false);
       return;
     }
     showTarget(found);
+    if (found.rect) target.lastRect = found.rect;
     if (found.selected && !target.wasSelected) {
       await settle(screen, true);
       return;

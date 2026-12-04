@@ -40,7 +40,7 @@ const describeElements = (elements: GuideRequest['elements']): string =>
   elements
     .map(
       (element) =>
-        `${element.id} "${element.label}"${element.role === 'button' ? '' : ` ${element.role}`}${element.disabled ? ' disabled' : ''}${element.offscreen ? ` (${element.offscreen})` : ''}`,
+        `${element.id} "${element.label}"${element.context ? ` [${element.context}]` : ''}${element.role === 'button' ? '' : ` ${element.role}`}${element.disabled ? ' disabled' : ''}${element.offscreen ? ` (${element.offscreen})` : ''}`,
     )
     .join(', ');
 

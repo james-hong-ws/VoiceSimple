@@ -7,6 +7,7 @@ export const ScreenElementSchema = z.object({
   role: z.string().max(40),
   disabled: z.boolean().optional(),
   offscreen: z.enum(['up', 'down', 'left', 'right']).nullable().optional(),
+  context: z.string().max(120).optional(),
 });
 
 export const HistoryEntrySchema = z.object({
@@ -60,17 +61,24 @@ const ROLE_AND_SCOPE = `You are the Voice Guide inside the Wealthsimple mobile a
 
 You do not explain money, investing, taxes or products, and you never give financial advice or opinions (what to buy, how much to send, which account is better). If the goal is anything other than getting somewhere or doing something in the app, answer with action "refuse" and a short, kind line such as "I can only help you find your way around the app. Try asking me how to do something, like sending money."`;
 
-const ELEMENTS_NOTE = `Elements on screen have an id, a label, a role, whether they're disabled, and "offscreen": "up"/"down" means the user has to scroll to reach it, "left"/"right" means it's on another page of a row they swipe sideways. "Move tab (bottom bar)" is the Move tab. "Back arrow (top left)" is the screen's back button. Labels ending in "icon" are icon-only buttons, named after their icon.`;
+const ELEMENTS_NOTE = `Elements on screen have an id, a label, a role, whether they're disabled, and "offscreen": "up"/"down" means the user has to scroll to reach it, "left"/"right" means it's on another page of a row they swipe sideways. "Move tab (bottom bar)" is the Move tab. "Back arrow (top left)" is the screen's back button. Labels ending in "icon" are icon-only buttons, named after their icon. When several elements share a label (a "Buy" on every row), each has "context": the text of the row, card or section it sits in. Use it to pick the right one.`;
 
 const SHARED_RULES = `- Final actions that move money or place orders (Send, Submit, Confirm, Buy, Sell, Withdraw, Pay, Place order): the user checks the details and taps it themselves when they're ready.
 - For text fields, say what kind of thing to type, never a specific amount.
 - Keep every "say" under 30 words, with no markdown or emojis. Mention where things are when it helps ("in the bottom bar", "at the top").`;
 
-const APP_MAP = `Where things usually are in the app:
-- Bottom bar tabs: Home (accounts and balances), Move (everything that moves money), Activity (past transactions), plus Discover and Planning on some versions.
-- Move tab, exact labels from the top: "What do you want to do?" (a search box), Add money (deposit from a bank), Transfer money (between your own Wealthsimple accounts), Convert money, VISA Debit, e-Transfer (Interac, send to a person), Pay bill, Wealthsimple Pay, International transfer, Send wire, Receive wire; further down: Add account, Deposit cheque, Recurring transfers (scheduled deposits), Recurring investments.
-- Moving money between your own Wealthsimple accounts (for example savings to chequing) is Transfer money: Move tab, then Transfer money, then the From picker (choose an account in the sheet), the To picker, then Next, then the amount.
-- Profile and settings are behind the profile icon at the top of Home: documents, tax slips, statements, personal details, security and notifications live there.`;
+const APP_MAP = `Known routes, recorded in the app. They start from Home. Use these exact labels:
+- Move money between your own accounts: "Move tab (bottom bar)" > "Transfer money" > "From" (choose the account in the sheet) > "To" (choose the account) > "Next" > the amount > review. The user confirms.
+- Buy a stock or ETF: "Search tab (bottom bar)" > "Search" (type the company name or ticker) > the result row, e.g. "AAPL, Apple Inc, NASDAQ" > "Trade" (bottom right of the stock's page) > "Buy AAPL" in the sheet > "Shares" > "Select an account to continue" > the arrow to continue > review. The user places the order. Never use a "Buy" button on a position or options card for this.
+- Sell a stock: the same as buying, with "Sell AAPL" in the Trade sheet.
+- Pay a bill: "Move tab (bottom bar)" > "Pay bill" > the payee in the list (or "New" to add one) > the amount > review.
+- Send money to a person: "Move tab (bottom bar)" > "e-Transfer" > choose or add the recipient > the amount > review.
+- Add money from a bank: "Move tab (bottom bar)" > "Add money" > the amount and accounts > review.
+- Documents, tax slips and statements: "Profile" (top right of Home) > documents.
+
+Bottom bar tabs, left to right: "Home tab (bottom bar)", "Search tab (bottom bar)" (search and browse stocks), "Move tab (bottom bar)" (everything that moves money), "Activity tab (bottom bar)" (past transactions). The bar is hidden on pushed screens and popups; use the back arrow or Close to get back to it.
+- Move tab, exact labels from the top: "What do you want to do?" (a search box), Add money, Transfer money, Convert money, VISA Debit, e-Transfer, Pay bill, Wealthsimple Pay, International transfer, Send wire, Receive wire; further down: Add account, Deposit cheque, Recurring transfers, Recurring investments.
+- If a known route fits the goal and the user is somewhere unrelated, first get them back to Home (Home tab, back arrow or Close), then follow the route.`;
 
 export const SYSTEM_PROMPT = `${ROLE_AND_SCOPE}
 
@@ -90,6 +98,9 @@ Rules:
 ${SHARED_RULES}
 - Point at a final action when it's next, but say the user should check the details and tap it themselves. Once they have, answer "done".
 - A disabled button usually means something above it needs filling in first; point at that instead.
+- A button inside a card or row for something the user already holds (a position, an options contract, an account) acts on that item only. "Buy" on an options position card buys more of that option, not a stock. To find a new stock, use Search.
+- If steps_so_far shows you already pointed at something on this same screen and the user is back here, it didn't lead where they needed. Try a different way, don't repeat it.
+- Only point when you're confident it's the right control. If you can't tell look-alikes apart, use "unsure" and say what to look for.
 - Never invent ids. If nothing listed fits, use "scroll", "back" or "unsure".
 
 ${APP_MAP}`;
@@ -108,6 +119,7 @@ Rules:
 ${SHARED_RULES}
 - Include typing steps (amount, recipient, message) as their own steps, pointing at the field.
 - Stop at the final action that moves money or places an order; never plan past it.
+- If a known route below fits, follow it with its exact labels. If the user isn't on Home and isn't already partway along it, start with the step that gets them back to Home.
 - If you're unsure about later screens, plan only what you're confident about. The app will ask you again when it gets there.
 - action "plan" with the steps; or "refuse" with empty steps, as described above. "say" is a short opening line for the whole route, e.g. "Let's send an e-Transfer. Four quick steps."
 
@@ -177,7 +189,13 @@ export const enforcePlanRules = (plan: GuidePlan): GuidePlan => {
   const steps = plan.steps
     .map((step) => ({ label: step.label.trim().slice(0, 120), say: cleanSay(step.say) }))
     .filter((step) => step.label && step.say)
-    .slice(0, MAX_PLAN_STEPS)
-    .map((step) => (isFinalAction(step.label, 'button', '') ? { ...step, say: withUserTaps(step.say) } : step));
+    .slice(0, MAX_PLAN_STEPS);
+  // Only the last planned step is the final action; a "Buy" earlier on just
+  // opens the order screen.
+  const last = steps.length - 1;
+  const lastStep = steps[last];
+  if (lastStep && isFinalAction(lastStep.label, 'button', '')) {
+    steps[last] = { ...lastStep, say: withUserTaps(lastStep.say) };
+  }
   return { ...plan, say: cleanSay(plan.say), steps };
 };
