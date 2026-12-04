@@ -59,8 +59,16 @@ Where things usually are in the app:
 - Moving money between your own Wealthsimple accounts (for example savings or TFSA to chequing) is a transfer: Move, then the transfer option, then choose From and To.
 - Profile and settings are behind the profile icon at the top of Home: documents, tax slips, statements, personal details, security and notifications live there.`;
 
-const SENSITIVE_LABEL = /\b(send|submit|confirm|buy|sell|withdraw|transfer|pay|place order|deposit)\b/i;
+// A final action: a commit-style button, or any money verb on a review screen.
+// Menu entries like "Transfer" on the Move tab only open a flow, so they don't count.
+const COMMIT_LABEL = /^(submit|confirm|place order|send money|send now|send|buy|sell|pay now|withdraw now)\b/i;
+const MONEY_VERB = /\b(send|submit|confirm|buy|sell|withdraw|transfer|pay|deposit)\b/i;
+const REVIEW_SCREEN = /confirm|review|summary|preview/i;
 const SAYS_USER_TAPS = /yourself|when you'?re ready|i won'?t/i;
+
+const isFinalAction = (label: string, role: string, screen: string): boolean =>
+  role !== 'text field' &&
+  (COMMIT_LABEL.test(label.trim()) || (REVIEW_SCREEN.test(screen) && MONEY_VERB.test(label)));
 
 export const buildUserMessage = (request: GuideRequest): string =>
   JSON.stringify({
@@ -82,8 +90,7 @@ export const enforceRules = (decision: GuideDecision, request: GuideRequest): Gu
       say: "I couldn't find that on this screen. Tap Stop and ask me again.",
     };
   }
-  const isFinalAction = element.role !== 'text field' && SENSITIVE_LABEL.test(element.label);
-  if (isFinalAction && !SAYS_USER_TAPS.test(decision.say)) {
+  if (isFinalAction(element.label, element.role, request.screen) && !SAYS_USER_TAPS.test(decision.say)) {
     return {
       ...decision,
       say: `${decision.say.trim()} Check the details, then tap it yourself when you're ready. I won't do it for you.`,

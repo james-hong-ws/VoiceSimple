@@ -12,20 +12,22 @@ Hand-written plans (`voice-guide/src/plans/`) cover the 4 demo flows. Anything e
 
 Guardrails, in code on the server (`server/guide-logic.ts`):
 - It only points at ids that are on screen; anything else becomes `unsure`.
-- Money-moving buttons (Send, Submit, Confirm, Buy, Sell, Withdraw, Transfer, Pay, Deposit) always end with "tap it yourself when you're ready".
+- Final actions (Submit, Confirm, Send money, Buy, Sell, or any money verb on a review/confirm screen) always end with "tap it yourself when you're ready". Menu entries like Transfer on the Move tab don't.
 - The prompt limits it to app navigation. Money or investing questions get `refuse`.
 
 ## Run it
 
 ```bash
-brew install anthropics/tap/ant
-ant auth login                 # once; or export ANTHROPIC_API_KEY
 cd server && npm install && npm start
 ```
 
-Check it with `curl localhost:8787/health`. The server logs every step: goal, screen, decision, latency.
+By default the server goes through the Wealthsimple LLM gateway (LiteLLM), the same one Claude Code uses: it gets your personal proxy token from `ws llm proxy token` and calls the local credential proxy at `127.0.0.1:47817`. Nothing to configure if Claude Code works on your machine.
 
-`GUIDE_MODEL=claude-opus-5-5 npm start` swaps the model if Haiku makes poor choices. To use another backend (Bedrock, an internal gateway), change `decide()` in `server/guide-server.ts`; the app doesn't change.
+Check it with `curl localhost:8787/health`. The server logs every step: goal, screen, decision, latency (about 1.2 to 2 seconds per step with Haiku).
+
+- 401 "Got a LiteLLM key instead of the local proxy token": the local proxy is older than your `ws`. Run `ws llm proxy restart`, then restart the server.
+- `GUIDE_MODEL=claude-opus-5-5 npm start` swaps the model if Haiku makes poor choices.
+- Set `ANTHROPIC_API_KEY` to call the Anthropic API directly instead of the gateway.
 
 ## Limits
 

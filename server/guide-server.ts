@@ -1,10 +1,13 @@
 // Voice Guide "brain": the app sends what's on screen, Claude picks the next
 // thing to tap. Runs on your Mac; the iOS Simulator reaches it at localhost.
 //
-//   ant auth login        # once (or set ANTHROPIC_API_KEY)
 //   npm start             # in this folder
 //
+// By default it goes through the Wealthsimple LLM gateway, using your personal
+// token from `ws llm proxy token` and the local credential proxy Claude Code
+// uses. Set ANTHROPIC_API_KEY to call the Anthropic API directly instead.
 // Swap the model with GUIDE_MODEL, the port with PORT.
+import { execFileSync } from 'node:child_process';
 import { createServer, type IncomingMessage, type ServerResponse } from 'node:http';
 import Anthropic from '@anthropic-ai/sdk';
 import { zodOutputFormat } from '@anthropic-ai/sdk/helpers/zod';
@@ -22,7 +25,35 @@ const PORT = Number(process.env.PORT ?? 8787);
 const MODEL = process.env.GUIDE_MODEL ?? 'claude-haiku-5-5';
 const MAX_BODY_BYTES = 64 * 1024;
 
-const client = new Anthropic();
+const WS_GATEWAY_URL =
+  process.env.WS_LLM_BASE_URL ?? 'http://127.0.0.1:47817/production/default/anthropic';
+
+const wsGatewayToken = (): string =>
+  execFileSync('ws', ['llm', 'proxy', 'token', '--environment', 'production', '--profile', 'default'], {
+    encoding: 'utf8',
+    stdio: ['ignore', 'pipe', 'pipe'],
+  }).trim();
+
+const makeClient = (): { client: Anthropic; backend: string } => {
+  if (process.env.ANTHROPIC_API_KEY || process.env.ANTHROPIC_AUTH_TOKEN) {
+    return { client: new Anthropic(), backend: 'Anthropic API (ANTHROPIC_API_KEY)' };
+  }
+  let token: string;
+  try {
+    token = wsGatewayToken();
+  } catch {
+    console.error(
+      'Could not get a token from `ws llm proxy token`. Run `ws llm status` to check your LLM login, or set ANTHROPIC_API_KEY.',
+    );
+    process.exit(1);
+  }
+  return {
+    client: new Anthropic({ apiKey: token, baseURL: WS_GATEWAY_URL }),
+    backend: `Wealthsimple LLM gateway (${WS_GATEWAY_URL})`,
+  };
+};
+
+const { client, backend } = makeClient();
 
 const decide = async (request: GuideRequest): Promise<GuideDecision> => {
   const response = await client.messages.parse({
@@ -67,7 +98,7 @@ const send = (res: ServerResponse, status: number, payload: unknown) => {
 };
 
 const NOT_SIGNED_IN =
-  'Guide server is not signed in. Run `ant auth login` (or set ANTHROPIC_API_KEY) and restart it.';
+  'The guide server was refused by the LLM gateway. Run `ws llm status` (or `ws llm proxy restart`), then restart the server.';
 
 const errorMessage = (error: unknown): { status: number; message: string } => {
   if (error instanceof Anthropic.AuthenticationError) return { status: 500, message: NOT_SIGNED_IN };
@@ -120,5 +151,5 @@ const server = createServer(async (req, res) => {
 });
 
 server.listen(PORT, () => {
-  console.log(`Voice Guide server on http://localhost:${PORT} using ${MODEL}`);
+  console.log(`Voice Guide server on http://localhost:${PORT} using ${MODEL} via ${backend}`);
 });
