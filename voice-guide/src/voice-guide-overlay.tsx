@@ -221,6 +221,14 @@ const VoiceGuide = ({
   const ai = useAiGuide({ navigationRef, rootRef, screenReaderEnabled });
   const [panelOpen, setPanelOpen] = useState(false);
   const [query, setQuery] = useState('');
+  // The field owns its text (uncontrolled): writing `value` back on every
+  // keystroke from inside FullWindowOverlay made each key replace the text.
+  // When we set the text ourselves (voice, clearing), remount it via the key.
+  const [inputKey, setInputKey] = useState(0);
+  const replaceQuery = useCallback((text: string) => {
+    setQuery(text);
+    setInputKey((key) => key + 1);
+  }, []);
   const [message, setMessage] = useState<string | null>(null);
 
   const handleRequest = useCallback(
@@ -229,7 +237,7 @@ const VoiceGuide = ({
       if (!request) return;
       setMessage(null);
       setPanelOpen(false);
-      setQuery('');
+      replaceQuery('');
       // Hand-written plans are the fast, reliable path; the AI handles the rest.
       const plan = matchPlan(request);
       if (plan) {
@@ -240,11 +248,11 @@ const VoiceGuide = ({
         ai.start(request);
       }
     },
-    [ai, session],
+    [ai, replaceQuery, session],
   );
 
   const voice = useVoiceInput({
-    onTranscript: setQuery,
+    onTranscript: replaceQuery,
     onFinal: handleRequest,
   });
 
@@ -366,7 +374,8 @@ const VoiceGuide = ({
               </MintText>
               <MintInput.Text
                 label="Ask the guide"
-                value={query}
+                key={inputKey}
+                defaultValue={query}
                 onChangeText={setQuery}
                 testId="voice-guide-input"
               />
