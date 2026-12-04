@@ -5,12 +5,14 @@ Hacksimple accessibility project: talk to a voice agent and it guides you throug
 - Concept + clickable prototype: https://magic.w10e.com/abhishek.sharma/hacksimple-voice-guide
 - Build plan: [docs/plan.md](docs/plan.md)
 - Running the app (web + Simulator): [docs/simulator-setup.md](docs/simulator-setup.md)
+- AI mode (any flow, guide server): [docs/ai-guide.md](docs/ai-guide.md)
 
 ## Layout
 
 ```
 voice-guide/src/      Source of truth for the mobile lib (synced into femr)
 scripts/femr.sh       Sync + setup helpers for front-end-monorepo (femr)
+server/               AI guide server (Claude), run on your Mac
 docs/                 Plan, setup, notes
 ```
 

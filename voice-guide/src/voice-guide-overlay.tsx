@@ -28,6 +28,7 @@ import {
   resolvePlan,
 } from './plans/voice-guide-plans';
 import type { GuideNavigationRef } from './types';
+import { useAiGuide } from './use-ai-guide.hook';
 import { useGuideSession } from './use-guide-session.hook';
 import { useIsVoiceGuideEnabled } from './use-is-voice-guide-enabled.hook';
 import { useVoiceInput } from './use-voice-input.hook';
@@ -55,9 +56,8 @@ const SUGGESTIONS = [
   'Add money from my bank',
   'Set up a recurring deposit',
   'Where are my tax documents?',
+  'Move money from savings to chequing',
 ];
-const FALLBACK_MESSAGE =
-  'I can help you send money, make a deposit, set up a recurring deposit, or find your tax documents.';
 
 const Highlight = ({
   rect,
@@ -146,23 +146,29 @@ const VoiceGuide = ({
     rootRef,
     screenReaderEnabled,
   });
+  const ai = useAiGuide({ navigationRef, rootRef, screenReaderEnabled });
   const [panelOpen, setPanelOpen] = useState(false);
   const [query, setQuery] = useState('');
   const [message, setMessage] = useState<string | null>(null);
 
   const handleRequest = useCallback(
     (text: string) => {
-      const plan = matchPlan(text);
-      if (!plan) {
-        setMessage(FALLBACK_MESSAGE);
-        return;
-      }
+      const request = text.trim();
+      if (!request) return;
       setMessage(null);
       setPanelOpen(false);
       setQuery('');
-      session.start(resolvePlan(plan, extractVariables(text)));
+      // Hand-written plans are the fast, reliable path; the AI handles the rest.
+      const plan = matchPlan(request);
+      if (plan) {
+        ai.stop();
+        session.start(resolvePlan(plan, extractVariables(request)));
+      } else {
+        session.stop();
+        ai.start(request);
+      }
     },
-    [session],
+    [ai, session],
   );
 
   const voice = useVoiceInput({
@@ -171,14 +177,40 @@ const VoiceGuide = ({
   });
 
   const keyboardHeight = useKeyboardHeight();
+  const aiActive = ai.status !== 'idle';
+  const guiding = aiActive
+    ? ai.status === 'guiding' || ai.status === 'thinking'
+    : session.status === 'guiding' && Boolean(session.plan);
+  const finished = aiActive
+    ? ai.status === 'done'
+    : session.status === 'done' && Boolean(session.plan);
+  const activeRect = aiActive ? ai.rect : session.rect;
+  const stopGuide = aiActive ? ai.stop : session.stop;
+
   const step = session.plan?.steps[session.stepIndex];
-  const captionAtTop = session.rect
-    ? session.rect.y + session.rect.height / 2 >
-      Dimensions.get('window').height / 2
+  const captionAtTop = activeRect
+    ? activeRect.y + activeRect.height / 2 > Dimensions.get('window').height / 2
     : true;
-  const caption = session.offRoute
+  const planCaption = session.offRoute
     ? 'Looks like you left the flow. Go back, or tap Stop.'
     : session.sayOverride ?? step?.say;
+  const caption = aiActive ? ai.say ?? 'Looking at this screen…' : planCaption;
+  const title = aiActive
+    ? ai.stepNumber > 0
+      ? `Guide · Step ${ai.stepNumber}`
+      : 'Guide'
+    : `${session.plan?.title ?? ''} · Step ${session.stepIndex + 1} of ${
+        session.plan?.steps.length ?? 0
+      }`;
+  let hint: string | null = null;
+  if (aiActive) {
+    hint = ai.isThinking ? 'Thinking…' : null;
+  } else if (!session.rect && !session.offRoute) {
+    hint = session.scrollHint
+      ? `Scroll ${session.scrollHint} to find it.`
+      : 'Looking for it on screen…';
+  }
+  const doneText = aiActive ? ai.say : session.plan?.outro;
 
   return (
     <View
@@ -187,11 +219,11 @@ const VoiceGuide = ({
       pointerEvents="box-none"
       style={StyleSheet.absoluteFill}
     >
-      {session.status === 'guiding' && session.rect && !screenReaderEnabled && (
-        <Highlight rect={session.rect} reduceMotion={reduceMotion} />
+      {guiding && activeRect && !screenReaderEnabled && (
+        <Highlight rect={activeRect} reduceMotion={reduceMotion} />
       )}
 
-      {session.status === 'guiding' && session.plan && (
+      {guiding && (
         <View
           pointerEvents="box-none"
           style={[
@@ -208,24 +240,14 @@ const VoiceGuide = ({
         >
           <MintCard variant="primary">
             <MintStack gap={8}>
-              <MintText variant="label.small">
-                {`${session.plan.title} · Step ${session.stepIndex + 1} of ${
-                  session.plan.steps.length
-                }`}
-              </MintText>
+              <MintText variant="label.small">{title}</MintText>
               <MintText variant="body.medium">{caption ?? ''}</MintText>
-              {!session.rect && !session.offRoute && (
-                <MintText variant="label.small">
-                  {session.scrollHint
-                    ? `Scroll ${session.scrollHint} to find it.`
-                    : 'Looking for it on screen…'}
-                </MintText>
-              )}
+              {hint && <MintText variant="label.small">{hint}</MintText>}
               <MintStack direction="row" gap={8}>
                 <MintButton
                   size="small"
                   variant="secondary"
-                  onPress={session.stop}
+                  onPress={stopGuide}
                 >
                   Stop
                 </MintButton>
@@ -235,19 +257,15 @@ const VoiceGuide = ({
         </View>
       )}
 
-      {session.status === 'done' && session.plan && (
+      {finished && (
         <View
           pointerEvents="box-none"
           style={[styles.caption, { top: insets.top + 8 }]}
         >
           <MintCard variant="primary">
             <MintStack gap={8}>
-              <MintText variant="body.medium">{session.plan.outro}</MintText>
-              <MintButton
-                size="small"
-                variant="secondary"
-                onPress={session.stop}
-              >
+              <MintText variant="body.medium">{doneText ?? ''}</MintText>
+              <MintButton size="small" variant="secondary" onPress={stopGuide}>
                 Done
               </MintButton>
             </MintStack>
@@ -255,7 +273,7 @@ const VoiceGuide = ({
         </View>
       )}
 
-      {panelOpen && session.status !== 'guiding' && (
+      {panelOpen && !guiding && (
         <View
           pointerEvents="box-none"
           style={[styles.panel, { bottom: insets.bottom + FAB_BOTTOM_OFFSET }]}
@@ -321,7 +339,7 @@ const VoiceGuide = ({
         </View>
       )}
 
-      {!panelOpen && session.status !== 'guiding' && (
+      {!panelOpen && !guiding && (
         <View
           pointerEvents="box-none"
           style={[styles.fab, { bottom: insets.bottom + FAB_BOTTOM_OFFSET }]}
@@ -332,6 +350,7 @@ const VoiceGuide = ({
             size="large"
             onPress={() => {
               session.stop();
+              ai.stop();
               setMessage(null);
               setPanelOpen(true);
             }}

@@ -434,3 +434,230 @@ export const findScrollHint = async (
   }
   return null;
 };
+
+// ---------------------------------------------------------------------------
+// Screen reading for AI mode: list what the user can tap or type on the current
+// screen, so the guide brain can pick the next step for any flow.
+
+export type ScreenElement = {
+  id: string;
+  label: string;
+  role: string;
+  disabled: boolean;
+  offscreen: ScrollHint | null;
+  rect: TargetRect | null;
+  hostInstance: unknown;
+  remeasure: () => Promise<TargetRect | null>;
+};
+
+type Candidate = { fiber: Fiber; isInput: boolean };
+
+const MAX_CANDIDATES = 200;
+const MAX_ELEMENTS = 80;
+const MAX_LABEL_LENGTH = 80;
+const TEXT_FIELD_ROLE = 'text field';
+
+// Keep balances and account numbers on the phone: long digit runs and dollar
+// amounts become "#" before anything is sent off-device.
+const redact = (value: string) =>
+  value.replace(/\$\s?[\d,.]+|\d[\d,.\s]{2,}\d/g, '#');
+
+const deepText = (fiber: Fiber): string => {
+  const parts: string[] = [];
+  const own = textOf(fiber.memoizedProps?.['children']);
+  if (own) parts.push(own);
+  walkSubtree(fiber, (child) => {
+    const text = textOf(child.memoizedProps?.['children']).trim();
+    if (text && parts[parts.length - 1] !== text) parts.push(text);
+    return undefined;
+  });
+  return parts.join(' ');
+};
+
+const stringProp = (props: Record<string, unknown>, key: string) => {
+  const value = props[key];
+  return typeof value === 'string' ? value.trim() : '';
+};
+
+const labelFor = ({ fiber, isInput }: Candidate): string => {
+  const props = fiber.memoizedProps ?? {};
+  let label =
+    stringProp(props, 'accessibilityLabel') || stringProp(props, 'aria-label');
+  if (!label && isInput) {
+    label = stringProp(props, 'label') || stringProp(props, 'placeholder');
+  }
+  if (!label) label = deepText(fiber);
+  if (!label) {
+    label = (stringProp(props, 'testID') || stringProp(props, 'testId'))
+      .replace(/[-_:]+/g, ' ')
+      .trim();
+  }
+  return redact(label.replace(/\s+/g, ' ').trim()).slice(0, MAX_LABEL_LENGTH);
+};
+
+const roleFor = ({ fiber, isInput }: Candidate): string => {
+  if (isInput) return TEXT_FIELD_ROLE;
+  const role = fiber.memoizedProps?.['accessibilityRole'];
+  return typeof role === 'string' && role !== 'none' ? role : 'button';
+};
+
+const selectedState = (fiber: Fiber): string => {
+  const a11y = fiber.memoizedProps?.['accessibilityState'];
+  if (!isRecord(a11y)) return '';
+  return a11y['selected'] === true || a11y['checked'] === true ? '*' : '';
+};
+
+// Outermost pressable or text input wins; we don't descend into it.
+const findCandidates = (scope: Fiber): Candidate[] => {
+  const found: Candidate[] = [];
+  walkSubtree(scope, (fiber) => {
+    if (found.length >= MAX_CANDIDATES) return false;
+    const props = fiber.memoizedProps;
+    if (!props) return undefined;
+    if (props['testID'] === OVERLAY_TEST_ID) return false;
+    if (typeof props['onChangeText'] === 'function') {
+      found.push({ fiber, isInput: true });
+      return false;
+    }
+    if (typeof props['onPress'] === 'function') {
+      found.push({ fiber, isInput: false });
+      return false;
+    }
+    return undefined;
+  });
+  return found;
+};
+
+const depthOf = (fiber: Fiber | null): number => {
+  let depth = 0;
+  for (let current = fiber; current; current = current.return) depth++;
+  return depth;
+};
+
+const locate = async (
+  fiber: Fiber,
+): Promise<{
+  rect: TargetRect | null;
+  hostInstance: unknown;
+  offscreen: ScrollHint | null;
+}> => {
+  const { height } = Dimensions.get('window');
+  const offset = await presentationOffset(fiber);
+  let best: { rect: TargetRect; hostInstance: unknown } | null = null;
+  let offscreen: ScrollHint | null = null;
+  for (const node of topLevelHostNodes(fiber)) {
+    const measured = await measure(node);
+    if (!measured || measured.width <= 0 || measured.height <= 0) continue;
+    const rect = {
+      ...measured,
+      x: measured.x + offset.dx,
+      y: measured.y + offset.dy,
+    };
+    if (isOnScreen(rect)) {
+      if (
+        !best ||
+        rect.width * rect.height > best.rect.width * best.rect.height
+      ) {
+        best = { rect, hostInstance: publicInstanceOf(node) };
+      }
+    } else if (!offscreen) {
+      if (rect.y >= height) offscreen = 'down';
+      else if (rect.y + rect.height <= 0) offscreen = 'up';
+    }
+  }
+  return {
+    rect: best?.rect ?? null,
+    hostInstance: best?.hostInstance,
+    offscreen: best ? null : offscreen,
+  };
+};
+
+const scopeFor = (root: Fiber, scoped: Fiber | null) => scoped ?? root;
+
+/** Cheap fingerprint of what's tappable; changes when the screen meaningfully changes. */
+export const screenSignature = (root: Fiber, scoped: Fiber | null): string =>
+  findCandidates(scopeFor(root, scoped))
+    .map(
+      (candidate) =>
+        `${labelFor(candidate)}${
+          isDisabled(candidate.fiber) ? '~' : ''
+        }${selectedState(candidate.fiber)}`,
+    )
+    .join('|');
+
+export const collectScreenElements = async (
+  root: Fiber,
+  scoped: Fiber | null,
+): Promise<ScreenElement[]> => {
+  const candidates = findCandidates(scopeFor(root, scoped));
+  const located = await Promise.all(
+    candidates.map(async (candidate) => ({
+      candidate,
+      label: labelFor(candidate),
+      container: nearestPresentedContainer(candidate.fiber),
+      ...(await locate(candidate.fiber)),
+    })),
+  );
+  let usable = located.filter(
+    (entry) => entry.label && (entry.rect || entry.offscreen),
+  );
+
+  // A sheet or modal covers the screen behind it: keep only the top-most one.
+  const visibleContainers = usable
+    .filter((entry) => entry.rect && entry.container)
+    .map((entry) => entry.container);
+  if (visibleContainers.length > 0) {
+    const top = visibleContainers.reduce((a, b) =>
+      depthOf(b) > depthOf(a) ? b : a,
+    );
+    usable = usable.filter((entry) => entry.container === top);
+  }
+
+  const seen = new Set<string>();
+  const elements = usable
+    .filter((entry) => {
+      const key = entry.rect
+        ? `${entry.label}@${Math.round(entry.rect.x)},${Math.round(
+            entry.rect.y,
+          )}`
+        : `${entry.label}@${entry.offscreen}`;
+      if (seen.has(key)) return false;
+      seen.add(key);
+      return true;
+    })
+    .sort((a, b) => {
+      if (a.rect && b.rect) return a.rect.y - b.rect.y || a.rect.x - b.rect.x;
+      return a.rect ? -1 : b.rect ? 1 : 0;
+    })
+    .slice(0, MAX_ELEMENTS);
+
+  return elements.map((entry, index) => ({
+    id: `e${index}`,
+    label: entry.label,
+    role: roleFor(entry.candidate),
+    disabled: isDisabled(entry.candidate.fiber),
+    offscreen: entry.offscreen,
+    rect: entry.rect,
+    hostInstance: entry.hostInstance,
+    remeasure: async () => (await locate(entry.candidate.fiber)).rect,
+  }));
+};
+
+/** The iOS 26+ native tab bar isn't in the React tree, so add the Move tab by position. */
+export const syntheticMoveTab = (
+  index: number,
+  target: NativeTabTarget,
+): ScreenElement | null => {
+  const rect = nativeTabRect(target);
+  if (!rect) return null;
+  return {
+    id: `e${index}`,
+    label: 'Move tab (bottom bar)',
+    role: 'tab',
+    disabled: false,
+    offscreen: null,
+    rect,
+    hostInstance: undefined,
+    remeasure: () => Promise.resolve(nativeTabRect(target)),
+  };
+};
