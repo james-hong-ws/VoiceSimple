@@ -9,7 +9,11 @@ import type {
 
 const MOVE_TAB: GuideStep = {
   screen: ANY_SCREEN,
-  targets: [{ label: 'Move' }, { testID: 'exchange-right-24' }, { nativeTab: 2, tabCount: 4 }],
+  targets: [
+    { label: 'Move' },
+    { testID: 'exchange-right-24' },
+    { nativeTab: 2, tabCount: 4 },
+  ],
   say: 'Tap Move in the bottom bar. It is the icon with two arrows. Everything that moves money lives here.',
 };
 
@@ -53,7 +57,9 @@ const landingSteps = (opts: {
   },
   {
     screen: 'MMTransfersScreenLanding',
-    targets: opts.preferBank ? [bankRows, fundingRows('from')] : [fundingRows('from')],
+    targets: opts.preferBank
+      ? [bankRows, fundingRows('from')]
+      : [fundingRows('from')],
     say: opts.pickFromSay,
     activeWhen: [fundingSheetOpen('from')],
     doneWhen: [fundingChosen('From')],
@@ -85,9 +91,15 @@ const recurringSheetOpen: FiberQuery = {
 
 const mmNextEnabled: FiberQuery = { text: 'Next', props: { state: 'active' } };
 
-const scheduleSheetOpen: FiberQuery = { component: 'ScheduleSheet', props: { state: 'active' } };
+const scheduleSheetOpen: FiberQuery = {
+  component: 'ScheduleSheet',
+  props: { state: 'active' },
+};
 
-const frequencyPickerOpen: FiberQuery = { component: 'ScheduleFrequencyPicker', props: { state: 'active' } };
+const frequencyPickerOpen: FiberQuery = {
+  component: 'ScheduleFrequencyPicker',
+  props: { state: 'active' },
+};
 
 const scheduleSteps: GuideStep[] = [
   {
@@ -106,7 +118,10 @@ const scheduleSteps: GuideStep[] = [
   {
     screen: 'MMTransfersScreenAmountInput',
     targets: [
-      { testID: 'schedule-sheet-frequency-biweekly', say: 'Pick how often. Every two weeks lines up with most paycheques.' },
+      {
+        testID: 'schedule-sheet-frequency-biweekly',
+        say: 'Pick how often. Every two weeks lines up with most paycheques.',
+      },
       { testID: 'schedule-sheet-frequency-weekly' },
       { testID: 'schedule-sheet-frequency-monthly' },
     ],
@@ -121,7 +136,11 @@ const scheduleSteps: GuideStep[] = [
   },
 ];
 
-const amountSteps = (amountSay: string, nextSay: string, withSchedule = false): GuideStep[] => [
+const amountSteps = (
+  amountSay: string,
+  nextSay: string,
+  withSchedule = false,
+): GuideStep[] => [
   {
     screen: 'MMTransfersScreenAmountInput',
     targets: [{ testID: 'amount-input' }],
@@ -131,7 +150,11 @@ const amountSteps = (amountSay: string, nextSay: string, withSchedule = false): 
   ...(withSchedule ? scheduleSteps : []),
   {
     screen: 'MMTransfersScreenAmountInput',
-    targets: [{ text: 'Next', requireEnabled: true }, { text: 'Review' }, { text: 'Next' }],
+    targets: [
+      { text: 'Next', requireEnabled: true },
+      { text: 'Review' },
+      { text: 'Next' },
+    ],
     say: nextSay,
   },
 ];
@@ -140,14 +163,25 @@ export const VOICE_GUIDE_PLANS: GuidePlan[] = [
   {
     id: 'send-money',
     title: 'Send an Interac e-Transfer',
-    keywords: ['send', 'e-transfer', 'etransfer', 'interac', 'pay someone', 'transfer to'],
+    keywords: [
+      'send',
+      'e-transfer',
+      'etransfer',
+      'interac',
+      'pay someone',
+      'transfer to',
+    ],
     intro: "Sure, I'll walk you through sending an e-Transfer.",
-    outro: "That's it. Next time it's Move, e-Transfer, pick a contact, amount, send.",
+    outro:
+      "That's it. Next time it's Move, e-Transfer, pick a contact, amount, send.",
     steps: [
       MOVE_TAB,
       {
         screen: 'MoveTabScreen',
-        targets: [{ testID: 'etransfer-button' }, { text: 'Interac e-Transfer' }],
+        targets: [
+          { testID: 'etransfer-button' },
+          { text: 'Interac e-Transfer' },
+        ],
         say: 'Tap Interac e-Transfer. This is how you send money to a person by email or phone.',
       },
       {
@@ -163,7 +197,9 @@ export const VOICE_GUIDE_PLANS: GuidePlan[] = [
         doneWhen: [
           {
             testID: 'screen-create-contact::identifier-input',
-            props: { value: { matches: '^\\S+@\\S+\\.\\S{2,}$|^[\\d\\s()+-]{10,}$' } },
+            props: {
+              value: { matches: '^\\S+@\\S+\\.\\S{2,}$|^[\\d\\s()+-]{10,}$' },
+            },
           },
         ],
       },
@@ -171,7 +207,12 @@ export const VOICE_GUIDE_PLANS: GuidePlan[] = [
         screen: 'ScreenCreateContact',
         targets: [{ testID: 'screen-create-contact::name-input' }],
         say: "Now type {contact}'s full name, so you'll recognise them next time.",
-        doneWhen: [{ testID: 'screen-create-contact::name-input', props: { value: { truthy: true } } }],
+        doneWhen: [
+          {
+            testID: 'screen-create-contact::name-input',
+            props: { value: { truthy: true } },
+          },
+        ],
       },
       {
         screen: 'ScreenCreateContact',
@@ -182,28 +223,46 @@ export const VOICE_GUIDE_PLANS: GuidePlan[] = [
         screen: 'ScreenAmount',
         targets: [{ testID: 'amount-input' }],
         say: 'Type how much you want to send. Your daily limit is shown underneath.',
-        doneWhen: [{ testID: 'screen-amount-next-button', props: { state: 'active' } }],
+        doneWhen: [
+          { testID: 'screen-amount-next-button', props: { state: 'active' } },
+        ],
       },
       {
         screen: 'ScreenAmount',
-        targets: [{ testID: 'screen-amount-next-button', requireEnabled: true }, { testID: 'screen-amount-next-button' }],
+        targets: [
+          { testID: 'screen-amount-next-button', requireEnabled: true },
+          { testID: 'screen-amount-next-button' },
+        ],
         say: 'Tap Next.',
       },
       {
         screen: 'ScreenSecurityQuestion',
         targets: [{ testID: 'screen-security-question::question-input' }],
         say: '{contact} may need to answer a security question. Type a question only they know.',
-        doneWhen: [{ testID: 'screen-security-question::question-input', props: { value: { matches: '\\?\\s*$|.{15,}' } } }],
+        doneWhen: [
+          {
+            testID: 'screen-security-question::question-input',
+            props: { value: { matches: '\\?\\s*$|.{15,}' } },
+          },
+        ],
       },
       {
         screen: 'ScreenSecurityQuestion',
         targets: [{ testID: 'screen-security-question::answer-input' }],
         say: 'Now type the answer. Tell {contact} the answer in person or by phone, never in the e-Transfer message.',
-        doneWhen: [{ testID: 'screen-security-question::cta', props: { state: 'active' } }],
+        doneWhen: [
+          {
+            testID: 'screen-security-question::cta',
+            props: { state: 'active' },
+          },
+        ],
       },
       {
         screen: 'ScreenSecurityQuestion',
-        targets: [{ testID: 'screen-security-question::cta', requireEnabled: true }, { testID: 'screen-security-question::cta' }],
+        targets: [
+          { testID: 'screen-security-question::cta', requireEnabled: true },
+          { testID: 'screen-security-question::cta' },
+        ],
         say: 'Tap Next.',
       },
       {
@@ -217,19 +276,34 @@ export const VOICE_GUIDE_PLANS: GuidePlan[] = [
   {
     id: 'recurring-deposit',
     title: 'Set up a recurring deposit',
-    keywords: ['recurring', 'automatic', 'every week', 'every month', 'every two weeks', 'schedule', 'auto deposit'],
+    keywords: [
+      'recurring',
+      'automatic',
+      'every week',
+      'every month',
+      'every two weeks',
+      'schedule',
+      'auto deposit',
+    ],
     intro: "Let's automate your deposits.",
-    outro: 'Your recurring deposit is set. Next time: Move, Recurring transfers, Create.',
+    outro:
+      'Your recurring deposit is set. Next time: Move, Recurring transfers, Create.',
     steps: [
       MOVE_TAB,
       {
         screen: 'MoveTabScreen',
-        targets: [{ testID: 'recurring-transfers-button' }, { text: 'Recurring transfers' }],
+        targets: [
+          { testID: 'recurring-transfers-button' },
+          { text: 'Recurring transfers' },
+        ],
         say: 'Tap Recurring transfers. This is where you schedule money to move automatically.',
       },
       {
         screen: 'AutoDeposits',
-        targets: [{ testID: 'create-auto-deposits' }, { text: 'Create recurring transfer' }],
+        targets: [
+          { testID: 'create-auto-deposits' },
+          { text: 'Create recurring transfer' },
+        ],
         say: 'Tap Create recurring transfer.',
         doneWhen: [recurringSheetOpen],
       },
@@ -241,7 +315,8 @@ export const VOICE_GUIDE_PLANS: GuidePlan[] = [
       },
       ...landingSteps({
         fromSay: 'First, choose where the money comes from. Tap From.',
-        pickFromSay: 'These are your linked banks. Tap the bank the money should come out of each time.',
+        pickFromSay:
+          'These are your linked banks. Tap the bank the money should come out of each time.',
         preferBank: true,
         toSay: 'Now choose where it goes. Tap To.',
         pickToSay: 'Pick the account the money should land in each time.',
@@ -274,12 +349,17 @@ export const VOICE_GUIDE_PLANS: GuidePlan[] = [
       },
       ...landingSteps({
         fromSay: 'First, choose where the money comes from. Tap From.',
-        pickFromSay: 'These are your linked banks. Tap the bank you want to deposit from.',
+        pickFromSay:
+          'These are your linked banks. Tap the bank you want to deposit from.',
         preferBank: true,
         toSay: 'Now choose which Wealthsimple account receives it. Tap To.',
-        pickToSay: 'Pick the account the money should go into. Each row shows the account type and its balance.',
+        pickToSay:
+          'Pick the account the money should go into. Each row shows the account type and its balance.',
       }),
-      ...amountSteps('Type how much you want to deposit.', 'Tap Next to review.'),
+      ...amountSteps(
+        'Type how much you want to deposit.',
+        'Tap Next to review.',
+      ),
       {
         screen: 'MMTransfersScreenConfirmation',
         targets: [{ text: 'Submit' }, { text: 'Confirm' }, { text: 'Deposit' }],
@@ -298,7 +378,10 @@ export const VOICE_GUIDE_PLANS: GuidePlan[] = [
     steps: [
       {
         screen: 'TaxDocumentsListScreen',
-        targets: [{ testID: 'tax-document-item-0' }, { testID: 'tax-documents-card-deck' }],
+        targets: [
+          { testID: 'tax-document-item-0' },
+          { testID: 'tax-documents-card-deck' },
+        ],
         say: 'Here are your tax slips. Tap one to open or download it.',
       },
     ],
@@ -311,18 +394,27 @@ const fill = (value: string, vars: GuideVariables): string =>
 const contactTargets = (vars: GuideVariables): GuideTargetSpec[] =>
   vars.contact
     ? [
-        { label: vars.contact, say: `There's ${vars.contact}. Tap their name.` },
+        {
+          label: vars.contact,
+          say: `There's ${vars.contact}. Tap their name.`,
+        },
         {
           text: 'New',
           say: `I couldn't find ${vars.contact} in your contacts. Tap New to add them. You only do this once.`,
         },
       ]
     : [
-        { testID: 'etransfer-contact-row', say: 'Pick who you want to pay, or tap New to add someone.' },
+        {
+          testID: 'etransfer-contact-row',
+          say: 'Pick who you want to pay, or tap New to add someone.',
+        },
         { text: 'New' },
       ];
 
-export const resolvePlan = (plan: GuidePlan, vars: GuideVariables): GuidePlan => ({
+export const resolvePlan = (
+  plan: GuidePlan,
+  vars: GuideVariables,
+): GuidePlan => ({
   ...plan,
   steps: plan.steps.map(
     (step): GuideStep => ({
@@ -348,7 +440,21 @@ export const matchPlan = (transcript: string): GuidePlan | undefined => {
 export const extractVariables = (transcript: string): GuideVariables => {
   const match = /\bto (?:my |our )?([a-z][a-z'-]+)/i.exec(transcript);
   const word = match?.[1]?.toLowerCase();
-  const ignored = ['send', 'pay', 'the', 'a', 'an', 'someone', 'somebody', 'deposit', 'add', 'set', 'find', 'get', 'my'];
+  const ignored = [
+    'send',
+    'pay',
+    'the',
+    'a',
+    'an',
+    'someone',
+    'somebody',
+    'deposit',
+    'add',
+    'set',
+    'find',
+    'get',
+    'my',
+  ];
   if (!word || ignored.includes(word)) return {};
   return { contact: word.charAt(0).toUpperCase() + word.slice(1) };
 };

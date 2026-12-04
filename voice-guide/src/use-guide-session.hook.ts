@@ -1,4 +1,10 @@
-import { useCallback, useEffect, useRef, useState, type RefObject } from 'react';
+import {
+  useCallback,
+  useEffect,
+  useRef,
+  useState,
+  type RefObject,
+} from 'react';
 import { AccessibilityInfo, Linking, type View } from 'react-native';
 import { logger } from '@wealthsimple/mobile-utils-ts';
 import {
@@ -20,7 +26,9 @@ const FINISHED_ROUTE = /success|done|complete/i;
 
 export type GuideStatus = 'idle' | 'guiding' | 'done';
 
-type Pick = { kind: 'step'; index: number; offRoute: boolean } | { kind: 'done' };
+type Pick =
+  | { kind: 'step'; index: number; offRoute: boolean }
+  | { kind: 'done' };
 
 const pickStep = (
   plan: GuidePlan,
@@ -39,17 +47,25 @@ const pickStep = (
       const step = plan.steps[index];
       if (!step || !conditionRoot) return true;
       if (seen.has(index)) return false;
-      if (step.activeWhen && !anyExists(conditionRoot, step.activeWhen)) return false;
-      if (step.doneWhen && anyExists(conditionRoot, step.doneWhen)) return false;
+      if (step.activeWhen && !anyExists(conditionRoot, step.activeWhen))
+        return false;
+      if (step.doneWhen && anyExists(conditionRoot, step.doneWhen))
+        return false;
       return true;
     });
-    return { kind: 'step', index: open ?? onScreen[onScreen.length - 1] ?? current, offRoute: false };
+    return {
+      kind: 'step',
+      index: open ?? onScreen[onScreen.length - 1] ?? current,
+      offRoute: false,
+    };
   }
   if (current === last && reachedLast) return { kind: 'done' };
   if (FINISHED_ROUTE.test(routeName) && current > 0) return { kind: 'done' };
-  if (plan.steps[current]?.screen === ANY_SCREEN) return { kind: 'step', index: current, offRoute: false };
+  if (plan.steps[current]?.screen === ANY_SCREEN)
+    return { kind: 'step', index: current, offRoute: false };
   const anyIndex = plan.steps.findIndex((step) => step.screen === ANY_SCREEN);
-  if (current === 0 && anyIndex >= 0) return { kind: 'step', index: anyIndex, offRoute: false };
+  if (current === 0 && anyIndex >= 0)
+    return { kind: 'step', index: anyIndex, offRoute: false };
   return { kind: 'step', index: current, offRoute: true };
 };
 
@@ -103,8 +119,10 @@ export const useGuideSession = (opts: {
       const scoped = root ? findRouteSubtree(root, route.key) : null;
       const conditionRoot = scoped ?? root;
       active.steps.forEach((step, index) => {
-        if (step.screen !== route.name || !step.doneOnceSeen || !conditionRoot) return;
-        if (anyExists(conditionRoot, step.doneOnceSeen)) seenRef.current.add(index);
+        if (step.screen !== route.name || !step.doneOnceSeen || !conditionRoot)
+          return;
+        if (anyExists(conditionRoot, step.doneOnceSeen))
+          seenRef.current.add(index);
       });
       const picked = pickStep(
         active,
@@ -120,7 +138,8 @@ export const useGuideSession = (opts: {
       }
       stepRef.current = picked.index;
       if (picked.index === active.steps.length - 1 && !picked.offRoute) {
-        reachedLastRef.current = active.steps[picked.index]?.screen === route.name;
+        reachedLastRef.current =
+          active.steps[picked.index]?.screen === route.name;
       }
       setStepIndex(picked.index);
       setOffRoute(picked.offRoute);
@@ -129,7 +148,11 @@ export const useGuideSession = (opts: {
       const found = root ? await findTarget(root, scoped, step.targets) : null;
       if (planRef.current !== active) return;
       setRect(found?.rect ?? null);
-      setScrollHint(!found && root ? await findScrollHint(root, scoped, step.targets) : null);
+      setScrollHint(
+        !found && root
+          ? await findScrollHint(root, scoped, step.targets)
+          : null,
+      );
       const say = found?.target.say ?? step.say;
       setSayOverride(found?.target.say ?? null);
       const announceKey = `${picked.index}:${say}`;
@@ -142,7 +165,9 @@ export const useGuideSession = (opts: {
         setTimeout(() => {
           try {
             AccessibilityInfo.sendAccessibilityEvent(
-              found.hostInstance as Parameters<typeof AccessibilityInfo.sendAccessibilityEvent>[0],
+              found.hostInstance as Parameters<
+                typeof AccessibilityInfo.sendAccessibilityEvent
+              >[0],
               'focus',
             );
           } catch (error) {
@@ -196,5 +221,16 @@ export const useGuideSession = (opts: {
     setStatus('idle');
   }, []);
 
-  return { status, plan, stepIndex, rect, offRoute, routeName, sayOverride, scrollHint, start, stop };
+  return {
+    status,
+    plan,
+    stepIndex,
+    rect,
+    offRoute,
+    routeName,
+    sayOverride,
+    scrollHint,
+    start,
+    stop,
+  };
 };

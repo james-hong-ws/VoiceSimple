@@ -13,7 +13,9 @@ try {
   speechModule = lib.ExpoSpeechRecognitionModule;
   useSpeechEvent = lib.useSpeechRecognitionEvent;
 } catch (error) {
-  logger.warn('[voice-guide] speech recognition native module unavailable', { error });
+  logger.warn('[voice-guide] speech recognition native module unavailable', {
+    error,
+  });
 }
 
 const noopUseEvent: typeof UseSpeechEvent = () => undefined;
@@ -40,7 +42,9 @@ export const useVoiceInput = (opts: {
       granted = (await speechModule.requestPermissionsAsync()).granted;
     }
     if (!granted) {
-      setError('Microphone or speech permission is off. Enable it in Settings.');
+      setError(
+        'Microphone or speech permission is off. Enable it in Settings.',
+      );
       return;
     }
     speechModule.start({

@@ -4,13 +4,15 @@ Hacksimple accessibility project: talk to a voice agent and it guides you throug
 
 - Concept + clickable prototype: https://magic.w10e.com/abhishek.sharma/hacksimple-voice-guide
 - Build plan: [docs/plan.md](docs/plan.md)
-- Simulator setup: [docs/simulator-setup.md](docs/simulator-setup.md)
+- Running the app (web + Simulator): [docs/simulator-setup.md](docs/simulator-setup.md)
+- AI mode (any flow, guide server): [docs/ai-guide.md](docs/ai-guide.md)
 
 ## Layout
 
 ```
 voice-guide/src/      Source of truth for the mobile lib (synced into femr)
 scripts/femr.sh       Sync + setup helpers for front-end-monorepo (femr)
+server/               AI guide server (Claude), run on your Mac
 docs/                 Plan, setup, notes
 ```
 
@@ -26,6 +28,6 @@ scripts/femr.sh pull     # if you edited inside femr, bring changes back here
 scripts/femr.sh status   # femr branch + any drift between copies
 ```
 
-Set `FEMR=/path/to/front-end-monorepo` if it is not at `~/workspace/front-end-monorepo`.
+The script looks for femr at `~/workspace/front-end-monorepo`, `~/front-end-monorepo`, then `~/code/front-end-monorepo`. Set `FEMR=/path/to/front-end-monorepo` to override.
 
 Work in femr on a `hacksimple/*` branch and never merge it: merges to femr main deploy to production. Only new lib files and the one-line `app.tsx` mount should change there.

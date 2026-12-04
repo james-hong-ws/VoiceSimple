@@ -2,7 +2,12 @@
 set -euo pipefail
 
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
-FEMR="${FEMR:-$HOME/workspace/front-end-monorepo}"
+if [[ -z "${FEMR:-}" ]]; then
+  for candidate in "$HOME/workspace/front-end-monorepo" "$HOME/front-end-monorepo" "$HOME/code/front-end-monorepo"; do
+    [[ -d "$candidate" ]] && { FEMR="$candidate"; break; }
+  done
+  FEMR="${FEMR:-$HOME/workspace/front-end-monorepo}"
+fi
 LIB_REL="libs/all/voice-guide/mobile"
 LIB="$FEMR/$LIB_REL"
 SRC="$ROOT/voice-guide/src/"
