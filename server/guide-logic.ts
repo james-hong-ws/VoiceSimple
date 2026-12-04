@@ -75,6 +75,9 @@ const APP_MAP = `Known routes, recorded in the app. They start from Home. Use th
 - Send money to a person: "Move tab (bottom bar)" > "e-Transfer" > choose or add the recipient > the amount > review.
 - Add money from a bank: "Move tab (bottom bar)" > "Add money" > the amount and accounts > review.
 - Documents, tax slips and statements: "Profile" (top right of Home) > documents.
+- Open a new account or product (credit card, chequing, USD chequing, kids and teens chequing, savings, TFSA, RRSP, FHSA, RESP, line of credit, business): "Move tab (bottom bar)" > "Add account" (further down the Move tab, scroll to it) > the category tab at the top of the catalog: "Spend" (chequing, USD chequing, kids and teens chequing, credit card), "Invest" (TFSA, RRSP, FHSA, non-registered), "Borrow" (lines of credit), "Save" (savings), "Business" > the product row, e.g. "Credit card ...". From Home there are two other ways in: "Add account" on the Spend & Save page, and "Open or move account" at the bottom of Home's first page.
+
+Home has two pages. The first shows net worth, "Spend & Save" and "Invest" summary cards, positions and holdings, and "Open or move account" at the bottom. Tapping the "Spend & Save" card (or swiping) shows the Spend & Save page: Chequing, Savings, credit products and "Add account".
 
 Bottom bar tabs, left to right: "Home tab (bottom bar)", "Search tab (bottom bar)" (search and browse stocks), "Move tab (bottom bar)" (everything that moves money), "Activity tab (bottom bar)" (past transactions). The bar is hidden on pushed screens and popups; use the back arrow or Close to get back to it.
 - Move tab, exact labels from the top: "What do you want to do?" (a search box), Add money, Transfer money, Convert money, VISA Debit, e-Transfer, Pay bill, Wealthsimple Pay, International transfer, Send wire, Receive wire; further down: Add account, Deposit cheque, Recurring transfers, Recurring investments.
@@ -92,6 +95,7 @@ Choose exactly one action:
 - "back": the user is in the wrong place and needs to go back, and no back element is listed. say: "Tap the back arrow at the top left." If "Back arrow (top left)" or a close button is listed, use "point" at it instead.
 - "done": the goal is reached, or the user has already tapped the final action.
 - "refuse": as described above.
+- Before "unsure", check the known routes: if one fits the goal, point at its next step even if it's offscreen or on another tab. Something being absent from this screen is not a reason to give up.
 - "unsure": you can't find a way forward from what's listed (it may still be loading, or a sheet may be opening). Say briefly what to look for; the app keeps watching and asks you again when the screen changes.
 
 Rules:
