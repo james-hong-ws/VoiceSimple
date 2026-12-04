@@ -32,6 +32,10 @@ Check it with `curl localhost:8787/health`. The server logs every step: goal, sc
 - `GUIDE_MODEL=claude-opus-5-5 npm start` swaps the model if Haiku makes poor choices.
 - Set `ANTHROPIC_API_KEY` to call the Anthropic API directly instead of the gateway.
 
+## Known routes (start from Home)
+
+`APP_MAP` in `server/guide-logic.ts` lists routes recorded by walking the app with Maestro, with their exact labels: transfer between your own accounts, buy or sell a stock, pay a bill, e-Transfer, add money, documents. Plans copy those labels, so the phone matches each step locally. If you ask from an unrelated screen, the guide brings you Home first, then follows the route. To add a route, start a guide session, walk the flow, and copy the labels from the `settle` lines in the server log.
+
 ## Debugging and testing
 
 - In dev builds the app posts what it's doing to the server (`debugLog` in `guide-brain.ts`): `screen changed`, `settle` (the elements it read), `advance` (whether the plan matched on the phone). The server prints these as `app {...}` lines, and prints every element list it got (`on screen: ...`). Turn the element lines off with `GUIDE_LOG_ELEMENTS=0`.
@@ -41,6 +45,7 @@ Check it with `curl localhost:8787/health`. The server logs every step: goal, sc
 
 - Mint sheets are drawn natively; their React view sits off-screen and `presentationOffset` maps it back. It only works once the sheet has finished opening, so the first read can come back short. "unsure" keeps the guide watching and it looks again when the screen changes.
 - The caption is placed where it covers the fewest buttons and never the ringed one, but on a busy screen it still covers something.
-- The native back arrow and the iOS 26 native tab bar are placed by position, not measured: back is at the top left under the safe area, and only the Move tab is known. Other tabs are only reachable by text.
+- The native back arrow and the iOS 26 native tab bar (Home, Search, Move, Activity) are placed by position, not measured. Whether they're showing comes from the navigation state: pushed screens have a back arrow and no tab bar.
+- Buttons that share a label ("Buy" on every row) carry the text of their row or card as context. The ring follows the exact one the AI picked, by context and last position.
 - A step the plan didn't foresee still costs a round trip (1 to 2 seconds).
 - `localhost` only works from the Simulator. A real device needs your Mac's LAN IP via `setGuideServerUrl`.

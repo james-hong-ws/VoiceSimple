@@ -23,6 +23,8 @@ export type GuideWireElement = {
   role: string;
   disabled: boolean;
   offscreen: 'up' | 'down' | 'left' | 'right' | null;
+  /** Text around it, when other buttons share the label. */
+  context?: string;
 };
 
 export type GuideHistoryEntry = {
