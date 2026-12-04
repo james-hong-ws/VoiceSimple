@@ -43,9 +43,9 @@ import type { GuideNavigationRef, NativeTabTarget } from './types';
 // live tree and re-measure it. If it's offscreen we say which way to scroll or
 // swipe; the ring appears once it comes into view.
 
-const POLL_MS = 300;
-const TYPING_SETTLE_TICKS = 5;
-const IDLE_RECHECK_TICKS = 5;
+const POLL_MS = 500;
+const TYPING_SETTLE_TICKS = 3;
+const IDLE_RECHECK_TICKS = 3;
 const PLAN_LOOKAHEAD = 3;
 const FOCUS_DELAY_MS = 700;
 const MAX_STEPS = 20;

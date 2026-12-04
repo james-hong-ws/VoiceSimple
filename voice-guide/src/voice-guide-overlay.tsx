@@ -442,6 +442,7 @@ const VoiceGuide = ({
               session.stop();
               ai.stop();
               setMessage(null);
+              replaceQuery('');
               setPanelOpen(true);
             }}
             testId="voice-guide-fab"

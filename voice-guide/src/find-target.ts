@@ -565,7 +565,23 @@ const testIdOf = (fiber: Fiber): string | null => {
   return stringProp(props, 'testID') || stringProp(props, 'testId') || null;
 };
 
-const labelFor = ({ fiber, isInput }: Candidate): string => {
+// Labels and "wraps other pressables" are cached per props object: React
+// makes a new one whenever that part of the screen re-renders, so the cache
+// stays correct while sparing the 2 scans a tick from re-walking every button.
+const labelCache = new WeakMap<object, string>();
+const wrapsCache = new WeakMap<object, boolean>();
+
+const labelFor = (candidate: Candidate): string => {
+  const props = candidate.fiber.memoizedProps;
+  if (!props) return computeLabel(candidate);
+  const cached = labelCache.get(props);
+  if (cached !== undefined) return cached;
+  const label = computeLabel(candidate);
+  labelCache.set(props, label);
+  return label;
+};
+
+const computeLabel = ({ fiber, isInput }: Candidate): string => {
   const props = fiber.memoizedProps ?? {};
   let label =
     stringProp(props, 'accessibilityLabel') || stringProp(props, 'aria-label');
@@ -603,6 +619,15 @@ const isInteractive = (props: Record<string, unknown>) =>
 // A pressable that wraps other pressables (a sheet's dismiss-on-tap backdrop,
 // a card around its own buttons) is a container, not the thing to tap.
 const wrapsInteractive = (fiber: Fiber): boolean => {
+  const props = fiber.memoizedProps;
+  const cached = props ? wrapsCache.get(props) : undefined;
+  if (cached !== undefined) return cached;
+  const found = scanForInteractive(fiber);
+  if (props) wrapsCache.set(props, found);
+  return found;
+};
+
+const scanForInteractive = (fiber: Fiber): boolean => {
   let found = false;
   walkSubtree(fiber, (child) => {
     if (found) return false;
