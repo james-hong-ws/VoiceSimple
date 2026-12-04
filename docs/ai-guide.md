@@ -34,7 +34,7 @@ Check it with `curl localhost:8787/health`. The server logs every step: goal, sc
 
 ## Known routes (start from Home)
 
-`APP_MAP` in `server/guide-logic.ts` lists routes recorded by walking the app with Maestro, with their exact labels: transfer between your own accounts, buy or sell a stock, pay a bill, e-Transfer, add money, documents. Plans copy those labels, so the phone matches each step locally. If you ask from an unrelated screen, the guide brings you Home first, then follows the route. To add a route, start a guide session, walk the flow, and copy the labels from the `settle` lines in the server log.
+`APP_MAP` in `server/guide-logic.ts` lists routes recorded by walking the app with Maestro, with their exact labels: transfer between your own accounts, buy or sell a stock, pay a bill, e-Transfer, add money, documents, and opening a new account or product (credit card, savings, TFSA and so on, through Move > Add account). It also describes Home's two pages, so the AI knows things that aren't on the current screen. Plans copy those labels, so the phone matches each step locally. If you ask from an unrelated screen, the guide brings you Home first, then follows the route. To add a route, start a guide session, walk the flow, and copy the labels from the `settle` lines in the server log.
 
 ## Debugging and testing
 
