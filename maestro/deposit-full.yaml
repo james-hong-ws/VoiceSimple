@@ -4,7 +4,10 @@ appId: com.wealthsimple.trade.stagingdebug
 - tapOn:
     id: "voice-guide-fab"
 - waitForAnimationToEnd
-- tapOn: "Add money from my bank"
+- tapOn:
+    id: "voice-guide-input"
+- inputText: "Add money from my bank"
+- tapOn: "Guide me"
 - waitForAnimationToEnd
 - takeScreenshot: 01-move
 - tapOn:
@@ -19,19 +22,21 @@ appId: com.wealthsimple.trade.stagingdebug
 - waitForAnimationToEnd
 - takeScreenshot: 04-pick-bank
 - tapOn:
-    text: "My Chequing"
-    index: 0
+    point: "30%,56%"
 - waitForAnimationToEnd
 - takeScreenshot: 05-to
 - tapOn: "To"
 - waitForAnimationToEnd
 - takeScreenshot: 06-pick-account
-- tapOn: "Non-registered margin"
+- tapOn:
+    point: "40%,89%"
 - waitForAnimationToEnd
 - takeScreenshot: 07-next
 - tapOn: "Next"
 - waitForAnimationToEnd
 - takeScreenshot: 08-amount
+- tapOn:
+    id: "amount-input"
 - inputText: "50"
 - waitForAnimationToEnd
 - tapOn: "Next"

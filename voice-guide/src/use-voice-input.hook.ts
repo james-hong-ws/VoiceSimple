@@ -13,9 +13,7 @@ try {
   speechModule = lib.ExpoSpeechRecognitionModule;
   useSpeechEvent = lib.useSpeechRecognitionEvent;
 } catch (error) {
-  logger.warn('[voice-guide] speech recognition native module unavailable', {
-    error,
-  });
+  logger.warn('[voice-guide] speech recognition native module unavailable', { error });
 }
 
 const noopUseEvent: typeof UseSpeechEvent = () => undefined;
@@ -30,6 +28,16 @@ export const useVoiceInput = (opts: {
   const [error, setError] = useState<string | null>(null);
   const [latest, setLatest] = useState('');
   const latestRef = useRef('');
+  const langRef = useRef<'en-CA' | 'en-US'>('en-CA');
+
+  const begin = (lang: 'en-CA' | 'en-US') =>
+    speechModule?.start({
+      lang,
+      interimResults: true,
+      requiresOnDeviceRecognition: false,
+      continuous: false,
+      iosTaskHint: 'search',
+    });
 
   const isAvailable = Boolean(speechModule?.isRecognitionAvailable());
 
@@ -42,18 +50,11 @@ export const useVoiceInput = (opts: {
       granted = (await speechModule.requestPermissionsAsync()).granted;
     }
     if (!granted) {
-      setError(
-        'Microphone or speech permission is off. Enable it in Settings.',
-      );
+      setError('Microphone or speech permission is off. Enable it in Settings.');
       return;
     }
-    speechModule.start({
-      lang: 'en-CA',
-      interimResults: true,
-      requiresOnDeviceRecognition: false,
-      continuous: false,
-      iosTaskHint: 'search',
-    });
+    langRef.current = 'en-CA';
+    begin('en-CA');
   }, []);
 
   const stop = useCallback(() => speechModule?.stop(), []);
@@ -77,7 +78,19 @@ export const useVoiceInput = (opts: {
   });
   subscribe('error', (event) => {
     setIsListening(false);
-    setError(event.message || event.error);
+    if (event.error === 'aborted' || event.error === 'no-speech') {
+      setError(event.error === 'no-speech' ? "I didn't catch that. Tap to speak and try again." : null);
+      return;
+    }
+    if (langRef.current === 'en-CA') {
+      langRef.current = 'en-US';
+      begin('en-US');
+      return;
+    }
+    logger.warn('[voice-guide] speech recognition failed', { code: event.error, message: event.message });
+    setError(
+      'Speech recognition is unavailable here. In the Simulator, turn on Settings > General > Keyboard > Enable Dictation, and pick your Mac microphone under I/O > Audio Input. You can also type your request.',
+    );
   });
 
   return {

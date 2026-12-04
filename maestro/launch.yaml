@@ -1,0 +1,8 @@
+appId: com.wealthsimple.trade.stagingdebug
+---
+- launchApp:
+    stopApp: true
+- extendedWaitUntil:
+    visible: "Log in"
+    timeout: 90000
+- takeScreenshot: launched
