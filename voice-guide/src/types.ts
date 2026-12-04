@@ -55,6 +55,8 @@ export type GuideRoute = { key: string; name: string };
 export type GuideNavigationRef = {
   getCurrentRoute: () => GuideRoute | undefined;
   addListener: (type: 'state', callback: () => void) => () => void;
+  /** React Navigation's ref has this; AI mode uses it to point at the native back arrow. */
+  canGoBack?: () => boolean;
 };
 
 export const ANY_SCREEN = '*';

@@ -13,17 +13,25 @@ import Anthropic from '@anthropic-ai/sdk';
 import { zodOutputFormat } from '@anthropic-ai/sdk/helpers/zod';
 import {
   GuideDecisionSchema,
+  GuidePlanSchema,
   GuideRequestSchema,
+  PLAN_PROMPT,
+  PlanRequestSchema,
   SYSTEM_PROMPT,
+  buildPlanMessage,
   buildUserMessage,
+  enforcePlanRules,
   enforceRules,
   type GuideDecision,
+  type GuidePlan,
   type GuideRequest,
+  type PlanRequest,
 } from './guide-logic.ts';
 
 const PORT = Number(process.env.PORT ?? 8787);
 const MODEL = process.env.GUIDE_MODEL ?? 'claude-haiku-5-5';
 const MAX_BODY_BYTES = 64 * 1024;
+const CACHE_SIZE = 200;
 
 const WS_GATEWAY_URL =
   process.env.WS_LLM_BASE_URL ?? 'http://127.0.0.1:47817/production/default/anthropic';
@@ -71,6 +79,41 @@ const decide = async (request: GuideRequest): Promise<GuideDecision> => {
     return { action: 'unsure', elementId: null, say: "Sorry, I didn't catch that. Tap Stop and ask me again." };
   }
   return enforceRules(response.parsed_output, request);
+};
+
+const plan = async (request: PlanRequest): Promise<GuidePlan> => {
+  const response = await client.messages.parse({
+    model: MODEL,
+    max_tokens: 4096,
+    output_config: { effort: 'low', format: zodOutputFormat(GuidePlanSchema) },
+    system: PLAN_PROMPT,
+    messages: [{ role: 'user', content: buildPlanMessage(request) }],
+  });
+  if (response.stop_reason === 'refusal') {
+    return { action: 'refuse', say: 'I can only help you find your way around the app.', steps: [] };
+  }
+  // No plan just means the app asks step by step.
+  if (!response.parsed_output) return { action: 'plan', say: '', steps: [] };
+  return enforcePlanRules(response.parsed_output);
+};
+
+// Same screen + same goal + same history gives the same answer, so repeat runs
+// (demos, retries) come back instantly. Oldest entry goes first.
+const cache = new Map<string, unknown>();
+const cached = async <T>(key: string, compute: () => Promise<T>): Promise<{ value: T; hit: boolean }> => {
+  if (cache.has(key)) {
+    const value = cache.get(key) as T;
+    cache.delete(key);
+    cache.set(key, value);
+    return { value, hit: true };
+  }
+  const value = await compute();
+  cache.set(key, value);
+  if (cache.size > CACHE_SIZE) {
+    const oldest = cache.keys().next().value;
+    if (oldest !== undefined) cache.delete(oldest);
+  }
+  return { value, hit: false };
 };
 
 const readBody = (req: IncomingMessage): Promise<string> =>
@@ -121,26 +164,28 @@ const errorMessage = (error: unknown): { status: number; message: string } => {
   return { status: 500, message: error instanceof Error ? error.message : 'Unknown error' };
 };
 
-const server = createServer(async (req, res) => {
-  if (req.method === 'OPTIONS') return send(res, 204, {});
-  if (req.method === 'GET' && req.url === '/health') return send(res, 200, { ok: true, model: MODEL });
-  if (req.method !== 'POST' || req.url !== '/next-step') return send(res, 404, { error: 'not found' });
-
-  let request: GuideRequest;
+const readJson = async <T>(
+  req: IncomingMessage,
+  schema: { safeParse: (value: unknown) => { success: true; data: T } | { success: false; error: { message: string } } },
+): Promise<{ data: T } | { error: string }> => {
   try {
-    const parsed = GuideRequestSchema.safeParse(JSON.parse(await readBody(req)));
-    if (!parsed.success) return send(res, 400, { error: parsed.error.message });
-    request = parsed.data;
+    const parsed = schema.safeParse(JSON.parse(await readBody(req)));
+    return parsed.success ? { data: parsed.data } : { error: parsed.error.message };
   } catch {
-    return send(res, 400, { error: 'invalid JSON' });
+    return { error: 'invalid JSON' };
   }
+};
 
+const handleNextStep = async (req: IncomingMessage, res: ServerResponse) => {
+  const body = await readJson<GuideRequest>(req, GuideRequestSchema);
+  if ('error' in body) return send(res, 400, { error: body.error });
+  const request = body.data;
   const started = Date.now();
   try {
-    const decision = await decide(request);
+    const { value: decision, hit } = await cached(`next:${JSON.stringify(request)}`, () => decide(request));
     const target = request.elements.find((element) => element.id === decision.elementId);
     console.log(
-      `[${Date.now() - started}ms] "${request.goal}" @ ${request.screen} (${request.elements.length} elements) -> ${decision.action}${target ? ` "${target.label}"` : ''}: ${decision.say}`,
+      `[${Date.now() - started}ms${hit ? ' cached' : ''}] step "${request.goal}" @ ${request.screen} (${request.elements.length} elements) -> ${decision.action}${target ? ` "${target.label}"` : ''}: ${decision.say}`,
     );
     return send(res, 200, decision);
   } catch (error) {
@@ -148,6 +193,32 @@ const server = createServer(async (req, res) => {
     console.error(`[${Date.now() - started}ms] error: ${message}`);
     return send(res, status, { error: message });
   }
+};
+
+const handlePlan = async (req: IncomingMessage, res: ServerResponse) => {
+  const body = await readJson<PlanRequest>(req, PlanRequestSchema);
+  if ('error' in body) return send(res, 400, { error: body.error });
+  const request = body.data;
+  const started = Date.now();
+  try {
+    const { value: result, hit } = await cached(`plan:${JSON.stringify(request)}`, () => plan(request));
+    console.log(
+      `[${Date.now() - started}ms${hit ? ' cached' : ''}] plan "${request.goal}" @ ${request.screen} -> ${result.action}: ${result.steps.map((step) => step.label).join(' > ') || result.say}`,
+    );
+    return send(res, 200, result);
+  } catch (error) {
+    const { status, message } = errorMessage(error);
+    console.error(`[${Date.now() - started}ms] plan error: ${message}`);
+    return send(res, status, { error: message });
+  }
+};
+
+const server = createServer(async (req, res) => {
+  if (req.method === 'OPTIONS') return send(res, 204, {});
+  if (req.method === 'GET' && req.url === '/health') return send(res, 200, { ok: true, model: MODEL });
+  if (req.method === 'POST' && req.url === '/next-step') return handleNextStep(req, res);
+  if (req.method === 'POST' && req.url === '/plan') return handlePlan(req, res);
+  return send(res, 404, { error: 'not found' });
 });
 
 server.listen(PORT, () => {

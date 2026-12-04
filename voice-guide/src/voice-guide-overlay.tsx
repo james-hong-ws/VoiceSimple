@@ -20,21 +20,23 @@ import {
   MintText,
   useMintIsReduceMotionEnabled,
   useMintIsScreenReaderEnabled,
+  useMintWindowSize,
 } from '@wealthsimple/mint-mobile';
-import type { TargetRect } from './find-target';
+import type { OffscreenHint, TargetRect } from './find-target';
 import {
   extractVariables,
   matchPlan,
   resolvePlan,
 } from './plans/voice-guide-plans';
 import type { GuideNavigationRef } from './types';
-import { useAiGuide } from './use-ai-guide.hook';
+import { offscreenHintText, useAiGuide } from './use-ai-guide.hook';
 import { useGuideSession } from './use-guide-session.hook';
 import { useIsVoiceGuideEnabled } from './use-is-voice-guide-enabled.hook';
 import { useVoiceInput } from './use-voice-input.hook';
 
 const RING_PADDING = 6;
 const ARROW_SIZE = 32;
+const CUE_SIZE = 56;
 const FAB_BOTTOM_OFFSET = 110;
 
 const useKeyboardHeight = (): number => {
@@ -132,6 +134,33 @@ const Highlight = ({
   );
 };
 
+// Which arrow matches the words: "Scroll down" points down, "Swipe left"
+// (to bring in what's off to the right) points left.
+const CUE_ICON = {
+  down: 'ArrowDown',
+  up: 'ArrowUp',
+  right: 'ArrowLeft',
+  left: 'ArrowRight',
+} as const;
+
+const ScrollCue = ({ hint }: { hint: OffscreenHint }) => {
+  const { width, height } = useMintWindowSize();
+  return (
+    <View
+      pointerEvents="none"
+      style={[
+        styles.cue,
+        {
+          left: width / 2 - CUE_SIZE / 2,
+          top: height * (hint === 'up' ? 0.35 : 0.6) - CUE_SIZE / 2,
+        },
+      ]}
+    >
+      <MintIcon name={CUE_ICON[hint]} size="large" />
+    </View>
+  );
+};
+
 const VoiceGuide = ({
   navigationRef,
 }: {
@@ -204,13 +233,19 @@ const VoiceGuide = ({
       }`;
   let hint: string | null = null;
   if (aiActive) {
-    hint = ai.isThinking ? 'Thinking…' : null;
+    if (ai.isThinking) hint = 'Thinking…';
+    else if (!ai.rect && ai.hint) hint = offscreenHintText(ai.hint);
   } else if (!session.rect && !session.offRoute) {
     hint = session.scrollHint
       ? `Scroll ${session.scrollHint} to find it.`
       : 'Looking for it on screen…';
   }
   const doneText = aiActive ? ai.say : session.plan?.outro;
+  const cue: OffscreenHint | null = activeRect
+    ? null
+    : aiActive
+    ? ai.hint
+    : session.scrollHint;
 
   return (
     <View
@@ -222,6 +257,8 @@ const VoiceGuide = ({
       {guiding && activeRect && !screenReaderEnabled && (
         <Highlight rect={activeRect} reduceMotion={reduceMotion} />
       )}
+
+      {guiding && cue && !screenReaderEnabled && <ScrollCue hint={cue} />}
 
       {guiding && (
         <View
@@ -385,7 +422,20 @@ const styles = StyleSheet.create({
     position: 'absolute',
     borderWidth: 3,
     borderRadius: 14,
+    borderCurve: 'continuous',
     borderColor: '#F59E0B',
+  },
+  cue: {
+    position: 'absolute',
+    width: CUE_SIZE,
+    height: CUE_SIZE,
+    borderRadius: CUE_SIZE / 2,
+    borderCurve: 'continuous',
+    borderWidth: 3,
+    borderColor: '#F59E0B',
+    backgroundColor: 'rgba(255, 255, 255, 0.9)',
+    alignItems: 'center',
+    justifyContent: 'center',
   },
   arrow: {
     position: 'absolute',

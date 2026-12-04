@@ -22,7 +22,7 @@ export type GuideWireElement = {
   label: string;
   role: string;
   disabled: boolean;
-  offscreen: 'up' | 'down' | null;
+  offscreen: 'up' | 'down' | 'left' | 'right' | null;
 };
 
 export type GuideHistoryEntry = {
@@ -36,6 +36,22 @@ export type GuideBrainRequest = {
   screen: string;
   elements: GuideWireElement[];
   history: GuideHistoryEntry[];
+  /** Labels of the planned steps still ahead. */
+  plan?: string[];
+};
+
+export type GuidePlanStep = { label: string; say: string };
+
+export type GuidePlan = {
+  action: 'plan' | 'refuse';
+  say: string;
+  steps: GuidePlanStep[];
+};
+
+export type GuidePlanRequest = {
+  goal: string;
+  screen: string;
+  elements: GuideWireElement[];
 };
 
 const ACTIONS: readonly string[] = [
@@ -73,16 +89,39 @@ const toDecision = (body: unknown): GuideDecision | null => {
   };
 };
 
+const toPlan = (body: unknown): GuidePlan | null => {
+  if (!isRecord(body)) return null;
+  const action = body['action'];
+  const say = body['say'];
+  const steps = body['steps'];
+  if ((action !== 'plan' && action !== 'refuse') || typeof say !== 'string')
+    return null;
+  if (!Array.isArray(steps)) return null;
+  return {
+    action,
+    say,
+    steps: steps.flatMap((step: unknown) =>
+      isRecord(step) &&
+      typeof step['label'] === 'string' &&
+      typeof step['say'] === 'string'
+        ? [{ label: step['label'], say: step['say'] }]
+        : [],
+    ),
+  };
+};
+
 export class GuideServerUnreachableError extends Error {}
 
-export const requestNextStep = async (
-  request: GuideBrainRequest,
-): Promise<GuideDecision> => {
+const post = async <T>(
+  path: string,
+  request: unknown,
+  read: (body: unknown) => T | null,
+): Promise<T> => {
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), TIMEOUT_MS);
   let response: Response;
   try {
-    response = await fetch(`${serverUrl}/next-step`, {
+    response = await fetch(`${serverUrl}${path}`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify(request),
@@ -103,8 +142,17 @@ export const requestNextStep = async (
         : `Guide server error ${response.status}`;
     throw new Error(message);
   }
-  const decision = toDecision(body);
-  if (!decision)
+  const result = read(body);
+  if (!result)
     throw new Error('The guide server sent a reply I could not read.');
-  return decision;
+  return result;
 };
+
+/** The single next step for the screen the user is on. */
+export const requestNextStep = (
+  request: GuideBrainRequest,
+): Promise<GuideDecision> => post('/next-step', request, toDecision);
+
+/** The whole route, planned once up front so later steps need no round trip. */
+export const requestPlan = (request: GuidePlanRequest): Promise<GuidePlan> =>
+  post('/plan', request, toPlan);
