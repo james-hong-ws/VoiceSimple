@@ -38,6 +38,10 @@ const RING_PADDING = 6;
 const ARROW_SIZE = 32;
 const CUE_SIZE = 56;
 const FAB_BOTTOM_OFFSET = 110;
+// Mint's `large` icon button; the panel opens just above it.
+const FAB_SIZE = 58;
+const PANEL_GAP = 12;
+const PANEL_MAX_WIDTH = 320;
 
 const useKeyboardHeight = (): number => {
   const [height, setHeight] = useState(0);
@@ -53,7 +57,12 @@ const useKeyboardHeight = (): number => {
   }, []);
   return height;
 };
-const SUGGESTIONS = ['Send money to my mom', 'Where are my tax documents?'];
+
+const SUGGESTIONS = [
+  'Send money to my mom',
+  'Add money from my bank',
+  'Where are my tax documents?',
+];
 
 const Highlight = ({
   rect,
@@ -359,11 +368,17 @@ const VoiceGuide = ({
       {panelOpen && !guiding && (
         <View
           pointerEvents="box-none"
-          style={[styles.panel, { bottom: insets.bottom + FAB_BOTTOM_OFFSET }]}
+          style={[
+            styles.panel,
+            {
+              bottom: insets.bottom + FAB_BOTTOM_OFFSET + FAB_SIZE + PANEL_GAP,
+              width: Math.min(PANEL_MAX_WIDTH, windowSize.width - 32),
+            },
+          ]}
         >
           <MintCard variant="primary">
-            <MintStack gap={12}>
-              <MintText variant="body.medium">
+            <MintStack gap={8}>
+              <MintText variant="label.small">
                 What would you like to do?
               </MintText>
               <MintInput.Text
@@ -387,16 +402,11 @@ const VoiceGuide = ({
               )}
               <MintStack direction="row" gap={8} align="center">
                 <MintButton
+                  size="small"
                   onPress={() => handleRequest(query)}
                   state={query.trim() ? 'active' : 'inactive'}
                 >
                   Guide me
-                </MintButton>
-                <MintButton
-                  variant="secondary"
-                  onPress={() => setPanelOpen(false)}
-                >
-                  Close
                 </MintButton>
               </MintStack>
               {voice.isListening && (
@@ -423,16 +433,24 @@ const VoiceGuide = ({
         </View>
       )}
 
-      {!panelOpen && !guiding && (
+      {!guiding && (
         <View
           pointerEvents="box-none"
           style={[styles.fab, { bottom: insets.bottom + FAB_BOTTOM_OFFSET }]}
         >
+          {/* One button in one place: opens the panel, then closes it. */}
           <MintIconButton
-            name="AiVoice"
-            accessibilityLabel="Open voice guide"
+            name={panelOpen ? 'Close' : 'AiVoice'}
+            accessibilityLabel={
+              panelOpen ? 'Close voice guide' : 'Open voice guide'
+            }
             size="large"
             onPress={() => {
+              if (panelOpen) {
+                if (voice.isListening) voice.stop();
+                setPanelOpen(false);
+                return;
+              }
               session.stop();
               ai.stop();
               setMessage(null);
@@ -499,8 +517,7 @@ const styles = StyleSheet.create({
   },
   panel: {
     position: 'absolute',
-    left: 12,
-    right: 12,
+    right: 16,
   },
   fab: {
     position: 'absolute',
